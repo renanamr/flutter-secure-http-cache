@@ -10,6 +10,7 @@ abstract interface class CacheOrchestrator {
   Future<RequestResult> resolve({required String endpoint, Map<String, dynamic>? queryParams, Options? options});
   Future<SweepReport> validateAll();
   Future<void> invalidate(String endpoint);
+  Future<void> deleteAllCache();
   Future<CacheResult> getCache({required String endpoint, Options? options});
   Future<void> saveCache({required String endpoint, required dynamic httpResult});
 }
@@ -37,6 +38,9 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
 
   @override
   Future<void> invalidate(String endpoint) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteAllCache() => throw UnimplementedError();
 
   @override
   Future<CacheResult> getCache({required String endpoint, Options? options}) => throw UnimplementedError();

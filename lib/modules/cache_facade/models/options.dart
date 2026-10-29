@@ -2,7 +2,7 @@ import 'cache_options.dart';
 
 class Options {
   final CacheOptions? cache;
-  final Map<String, String>? headers;
+  final Map<String, dynamic>? headers;
   final int? sendTimeout;
   final int? recieveTimeout;
 
