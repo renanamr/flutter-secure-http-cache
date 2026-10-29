@@ -1,5 +1,5 @@
-import 'cache_facade_models.dart';
-import '../cache_orchestrator/cache_orchestrator_models.dart';
+import 'models/cache_facade_models.dart';
+import '../cache_orchestrator/models/cache_orchestrator_models.dart';
 import '../cache_orchestrator/cache_orchestrator.dart';
 import '../http_client_module/http_client.dart';
 import '../key_management_module/key_manager.dart';

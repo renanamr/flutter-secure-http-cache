@@ -1,5 +1,5 @@
-import 'encrypted_payload.dart';
-import '../key_management_module/secret_key_ref.dart';
+import 'models/encrypted_payload.dart';
+import '../key_management_module/models/secret_key_ref.dart';
 import '../key_management_module/key_manager.dart';
 
 abstract interface class CryptographyEngine {

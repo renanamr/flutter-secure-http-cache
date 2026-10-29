@@ -1,5 +1,5 @@
-import '../cache_facade/cache_facade_models.dart';
-import 'cache_orchestrator_models.dart';
+import '../cache_facade/models/cache_facade_models.dart';
+import 'models/cache_orchestrator_models.dart';
 import '../cache_repository/cache_repository.dart';
 import '../integrity_and_expiration_validator/integrity_and_expiration_validator.dart';
 import '../cache_policy_engine/cache_policy_engine.dart';

@@ -1,5 +1,5 @@
 import 'key_manager.dart';
-import 'secret_key_ref.dart';
+import 'models/secret_key_ref.dart';
 
 class AndroidKeystoreManager implements KeyManager {
   @override

@@ -1,4 +1,4 @@
-import 'cache_entry.dart';
+import 'models/cache_entry.dart';
 import '../integrity_and_expiration_validator/integrity_and_expiration_validator.dart';
 
 abstract interface class CacheRepository {

@@ -1,4 +1,4 @@
-import '../cache_repository/cache_entry.dart';
+import '../cache_repository/models/cache_entry.dart';
 
 abstract interface class IntegrityAndExpirationValidator {
   Future<bool> isExpired({required CacheEntry entry, required dynamic policy});

@@ -1,4 +1,4 @@
-import '../cache_facade/cache_origin.dart';
+import '../../cache_facade/models/cache_origin.dart';
 
 class CacheResult {
   final dynamic json;

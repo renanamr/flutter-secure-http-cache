@@ -1,4 +1,4 @@
-import 'secret_key_ref.dart';
+import 'models/secret_key_ref.dart';
 
 abstract interface class KeyManager {
   Future<void> generateKey(String alias);
