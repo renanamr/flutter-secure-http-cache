@@ -1,7 +1,7 @@
 import 'key_manager.dart';
-import 'key_management_models.dart';
+import 'secret_key_ref.dart';
 
-class AndroidKeystoreManager implements KeyManager {
+class IosKeychainManager implements KeyManager {
   @override
   Future<void> generateKey(String alias) async {}
 
@@ -15,7 +15,7 @@ class AndroidKeystoreManager implements KeyManager {
   Future<void> deleteKey(String alias) async {}
 
   @override
-  Future<void> saveCredential(String alias, String value) async {}
+  Future<void> saveCredential({required String alias, required String value}) async {}
 
   @override
   Future<String?> getCredential(String alias) async => null;
