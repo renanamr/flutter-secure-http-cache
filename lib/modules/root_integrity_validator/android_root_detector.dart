@@ -1,0 +1,8 @@
+import 'package:flutter_secure_http_cache/modules/root_integrity_validator/root_integrity_validator.dart';
+
+class AndroidRootDetector implements RootIntegrityValidator {
+
+  //TODO: Implementar verificação real
+  @override
+  Future<bool> isDeviceCompromised() async => false;
+}
