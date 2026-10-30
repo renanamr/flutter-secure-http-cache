@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' as io;
+import 'package:flutter_secure_http_cache/flutter_secure_http_cache.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:crypto/crypto.dart';
@@ -9,23 +10,23 @@ abstract interface class HttpClient {
   Future<HttpResponse> get({
     required String endpoint,
     Map<String, dynamic>? queryParams,
-    dynamic options,
+    Options? options,
   });
   Future<HttpResponse> post({
     required String endpoint,
     required dynamic body,
-    dynamic options,
+    Options? options,
   });
   Future<HttpResponse> put({
     required String endpoint,
     required dynamic body,
-    dynamic options,
+    Options? options,
   });
-  Future<HttpResponse> delete({required String endpoint, dynamic options});
+  Future<HttpResponse> delete({required String endpoint, Options? options});
   Future<HttpResponse> patch({
     required String endpoint,
     required dynamic body,
-    dynamic options,
+    Options? options,
   });
   Future<void> configurePinning(List<dynamic> pins);
 }
@@ -70,7 +71,7 @@ class HttpClientImpl implements HttpClient {
   Future<HttpResponse> get({
     required String endpoint,
     Map<String, dynamic>? queryParams,
-    dynamic options,
+    Options? options,
   }) {
     final uri = _buildUri(endpoint, queryParams);
     final headers = _buildHeaders(options);
@@ -81,7 +82,7 @@ class HttpClientImpl implements HttpClient {
   Future<HttpResponse> post({
     required String endpoint,
     required dynamic body,
-    dynamic options,
+    Options? options,
   }) {
     final uri = _buildUri(endpoint, null);
     final headers = _buildHeaders(options);
@@ -96,7 +97,7 @@ class HttpClientImpl implements HttpClient {
   Future<HttpResponse> put({
     required String endpoint,
     required dynamic body,
-    dynamic options,
+    Options? options,
   }) {
     final uri = _buildUri(endpoint, null);
     final headers = _buildHeaders(options);
@@ -108,7 +109,7 @@ class HttpClientImpl implements HttpClient {
   }
 
   @override
-  Future<HttpResponse> delete({required String endpoint, dynamic options}) {
+  Future<HttpResponse> delete({required String endpoint, Options? options}) {
     final uri = _buildUri(endpoint, null);
     final headers = _buildHeaders(options);
     return _sendRequest(() => _client.delete(uri, headers: headers), options);
@@ -118,7 +119,7 @@ class HttpClientImpl implements HttpClient {
   Future<HttpResponse> patch({
     required String endpoint,
     required dynamic body,
-    dynamic options,
+    Options? options,
   }) {
     final uri = _buildUri(endpoint, null);
     final headers = _buildHeaders(options);
@@ -155,26 +156,16 @@ class HttpClientImpl implements HttpClient {
     return uri;
   }
 
-  Map<String, String> _buildHeaders(dynamic options) {
+  Map<String, String> _buildHeaders(Options? options) {
     final Map<String, String> headers = {
       'Content-Type': 'application/json; charset=UTF-8',
       'Accept': 'application/json',
     };
 
-    if (options is Map) {
-      options.forEach((key, value) {
-        if (key == 'headers' && value is Map) {
-          value.forEach((hKey, hVal) {
-            if (hKey != null && hVal != null) {
-              headers[hKey.toString()] = hVal.toString();
-            }
-          });
-        } else if (key != null &&
-            value != null &&
-            key != 'cache' &&
-            key != 'sendTimeout' &&
-            key != 'recieveTimeout') {
-          headers[key.toString()] = value.toString();
+    if (options?.headers != null) {
+      options!.headers!.forEach((key, value) {
+        if (key.isNotEmpty && value != null) {
+          headers[key] = value.toString();
         }
       });
     }
@@ -201,17 +192,17 @@ class HttpClientImpl implements HttpClient {
     }
   }
 
-  Duration _getTimeout(dynamic options) {
+  Duration _getTimeout(Options? options) {
     int timeoutSeconds = 30;
-    if (options is Map && options['recieveTimeout'] is int) {
-      timeoutSeconds = (options['recieveTimeout'] as int) ~/ 1000;
+    if (options?.recieveTimeout != null) {
+      timeoutSeconds = (options!.recieveTimeout!) ~/ 1000;
     }
     return Duration(seconds: timeoutSeconds > 0 ? timeoutSeconds : 30);
   }
 
   Future<HttpResponse> _sendRequest(
     Future<http.Response> Function() requestFn,
-    dynamic options,
+    Options? options,
   ) async {
     try {
       final timeout = _getTimeout(options);
