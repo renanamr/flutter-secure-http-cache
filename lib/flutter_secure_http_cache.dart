@@ -33,23 +33,36 @@ class FlutterSecureHttpCache implements CacheFacade {
     HttpClient? httpClient,
     KeyManager? keyManager,
     RootIntegrityValidator? rootIntegrityValidator,
-  })  : _keyManager = keyManager ?? _getPlatformKeyManager(),
-        _rootIntegrityValidator = rootIntegrityValidator ?? _getPlatformRootValidator(),
-        _httpClient = httpClient ?? HttpClientImpl(),
-        _cacheOrchestrator = cacheOrchestrator ??
+  }) : this._(
+          keyManager: keyManager ?? _getPlatformKeyManager(),
+          rootIntegrityValidator: rootIntegrityValidator ?? _getPlatformRootValidator(),
+          httpClient: httpClient ?? HttpClientImpl(),
+          orchestrator: cacheOrchestrator,
+        );
+
+
+  /// Helper constructor to avoid class duplication [HttpClientImpl] and [keyManager]
+  FlutterSecureHttpCache._({
+    required KeyManager keyManager,
+    required this._rootIntegrityValidator,
+    required HttpClient httpClient,
+    CacheOrchestrator? orchestrator,
+  })  : _keyManager = keyManager,
+        _httpClient = httpClient,
+        _cacheOrchestrator = orchestrator ??
             CacheOrchestratorImpl(
-              httpClient: HttpClientImpl(),
+              httpClient: httpClient,
               cacheRepository: CacheRepositoryImpl(
-                    integrityAndExpirationValidator:
-                        IntegrityAndExpirationValidatorImpl(),
-                  ),
-              integrityAndExpirationValidator:
-                  IntegrityAndExpirationValidatorImpl(),
+                integrityAndExpirationValidator: IntegrityAndExpirationValidatorImpl(),
+              ),
+              integrityAndExpirationValidator: IntegrityAndExpirationValidatorImpl(),
               cachePolicyEngine: CachePolicyEngineImpl(),
               cryptographyEngine: CryptographyEngineImpl(
-                keyManager: keyManager ?? _getPlatformKeyManager(),),
-              dataSerializerAndClassifier:DataSerializerAndClassifierImpl(),
+                keyManager: keyManager,
+              ),
+              dataSerializerAndClassifier: DataSerializerAndClassifierImpl(),
             );
+
 
   static KeyManager _getPlatformKeyManager() {
     try {
