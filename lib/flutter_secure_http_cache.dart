@@ -38,6 +38,7 @@ class FlutterSecureHttpCache implements CacheFacade {
         _httpClient = httpClient ?? HttpClientImpl(),
         _cacheOrchestrator = cacheOrchestrator ??
             CacheOrchestratorImpl(
+              httpClient: HttpClientImpl(),
               cacheRepository: CacheRepositoryImpl(
                     integrityAndExpirationValidator:
                         IntegrityAndExpirationValidatorImpl(),

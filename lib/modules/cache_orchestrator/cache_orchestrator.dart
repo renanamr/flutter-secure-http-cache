@@ -1,3 +1,5 @@
+import 'package:flutter_secure_http_cache/modules/http_client_module/http_client.dart';
+
 import '../cache_facade/models/cache_facade_models.dart';
 import 'models/cache_orchestrator_models.dart';
 import '../cache_repository/cache_repository.dart';
@@ -21,8 +23,11 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   final CachePolicyEngine cachePolicyEngine;
   final CryptographyEngine cryptographyEngine;
   final DataSerializerAndClassifier dataSerializerAndClassifier;
+  final HttpClient httpClient;
+
 
   CacheOrchestratorImpl({
+    required this.httpClient,
     required this.cacheRepository,
     required this.integrityAndExpirationValidator,
     required this.cachePolicyEngine,
@@ -31,7 +36,24 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   });
 
   @override
-  Future<RequestResult> resolve({required String endpoint, Map<String, dynamic>? queryParams, Options? options}) => throw UnimplementedError();
+  Future<RequestResult> resolve({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    Options? options
+  }) async {
+    //TODO: adicionar fluxos de estratégias de cache, verificação e save de cache
+    final response = await httpClient.get(
+      endpoint: endpoint,
+      queryParams: queryParams,
+      options: options,
+    );
+    return RequestResult(
+      statusCode: response.statusCode,
+      headers: response.headers,
+      body: response.body,
+      cacheOrigin: CacheOrigin.network,
+    );
+  }
 
   @override
   Future<SweepReport> validateAll() => throw UnimplementedError();
@@ -40,7 +62,7 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   Future<void> invalidate(String endpoint) => throw UnimplementedError();
 
   @override
-  Future<void> deleteAllCache() => throw UnimplementedError();
+  Future<void> deleteAllCache() => cacheRepository.deleteAll();
 
   @override
   Future<CacheResult> getCache({required String endpoint, Options? options}) => throw UnimplementedError();
