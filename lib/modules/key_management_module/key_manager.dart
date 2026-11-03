@@ -1,7 +1,7 @@
 import 'models/secret_key_ref.dart';
 
 abstract interface class KeyManager {
-  Future<void> generateKey(String alias);
+  Future<SecretKeyRef> generateKey(String alias);
   Future<SecretKeyRef?> getKey(String alias);
   Future<void> rotateKey(String alias);
   Future<void> deleteKey(String alias);

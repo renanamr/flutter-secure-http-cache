@@ -1,26 +1,146 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart';
 import 'models/encrypted_payload.dart';
-import '../key_management_module/models/secret_key_ref.dart';
 import '../key_management_module/key_manager.dart';
 
 abstract interface class CryptographyEngine {
-  Future<EncryptedPayload> encrypt({required String plainText, required SecretKeyRef keyRef});
-  Future<String> decrypt({required EncryptedPayload payload, required SecretKeyRef keyRef});
-  Future<String> generateNonce();
+  Future<EncryptedPayload> encrypt({
+    required List<int> plainText,
+    required DateTime createdAt,
+    required int ttlSeconds,
+  });
+
+  Future<List<int>> decrypt({
+    required EncryptedPayload payload,
+    required DateTime createdAt,
+    required int ttlSeconds,
+  });
+
+  Future<String> encryptEndpoint({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+  });
+
+  Future<List<int>> generateNonce();
 }
 
 class CryptographyEngineImpl implements CryptographyEngine {
   final KeyManager keyManager;
+  final AesGcm _aesGcm = AesGcm.with256bits();
 
   CryptographyEngineImpl({
     required this.keyManager,
   });
 
   @override
-  Future<EncryptedPayload> encrypt({required String plainText, required SecretKeyRef keyRef}) => throw UnimplementedError();
+  Future<List<int>> generateNonce() async {
+    final Random random = Random.secure();
+    return List<int>.generate(12, (_) => random.nextInt(256));
+  }
+
+  String _generateRandomKeyAlias() {
+    final Random random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return 'key_${DateTime.now().microsecondsSinceEpoch}_$hex';
+  }
+
+  List<int> _buildAad({
+    required DateTime createdAt,
+    required int ttlSeconds,
+  }) {
+    final aadString = '${createdAt.millisecondsSinceEpoch}:$ttlSeconds';
+    return utf8.encode(aadString);
+  }
+
+  Future<SecretKey> _getOrCreateSecretKey(String keyAlias) async {
+    await keyManager.generateKey(keyAlias);
+    String? storedKeyBase64 = await keyManager.getCredential(keyAlias);
+    if (storedKeyBase64 == null || storedKeyBase64.isEmpty) {
+      final newKey = await _aesGcm.newSecretKey();
+      final keyBytes = await newKey.extractBytes();
+      storedKeyBase64 = base64.encode(keyBytes);
+      await keyManager.saveCredential(alias: keyAlias, value: storedKeyBase64);
+      return newKey;
+    }
+    final keyBytes = base64.decode(storedKeyBase64);
+    return SecretKey(keyBytes);
+  }
 
   @override
-  Future<String> decrypt({required EncryptedPayload payload, required SecretKeyRef keyRef}) => throw UnimplementedError();
+  Future<EncryptedPayload> encrypt({
+    required List<int> plainText,
+    required DateTime createdAt,
+    required int ttlSeconds,
+  }) async {
+    final keyAlias = _generateRandomKeyAlias();
+    final nonce = await generateNonce();
+    final secretKey = await _getOrCreateSecretKey(keyAlias);
+    final aad = _buildAad(
+      createdAt: createdAt,
+      ttlSeconds: ttlSeconds,
+    );
+
+    final secretBox = await _aesGcm.encrypt(
+      plainText,
+      secretKey: secretKey,
+      nonce: nonce,
+      aad: aad,
+    );
+
+    return EncryptedPayload(
+      cipherText: secretBox.cipherText,
+      encryptNonce: secretBox.nonce,
+      authTag: secretBox.mac.bytes,
+      keyAlias: keyAlias,
+      algorithmId: 'AES-256-GCM',
+    );
+  }
 
   @override
-  Future<String> generateNonce() => throw UnimplementedError();
+  Future<List<int>> decrypt({
+    required EncryptedPayload payload,
+    required DateTime createdAt,
+    required int ttlSeconds,
+  }) async {
+    final keyAlias = payload.keyAlias;
+    final secretKey = await _getOrCreateSecretKey(keyAlias);
+    final aad = _buildAad(
+      createdAt: createdAt,
+      ttlSeconds: ttlSeconds,
+    );
+
+    final secretBox = SecretBox(
+      payload.cipherText,
+      nonce: payload.encryptNonce,
+      mac: Mac(payload.authTag),
+    );
+
+    return await _aesGcm.decrypt(
+      secretBox,
+      secretKey: secretKey,
+      aad: aad,
+    );
+  }
+
+  @override
+  Future<String> encryptEndpoint({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+  }) async {
+    final normalizedEndpoint = endpoint.trim().replaceAll(RegExp(r'/+$'), '');
+    String inputToHash = normalizedEndpoint;
+
+    if (queryParams != null && queryParams.isNotEmpty) {
+      final sortedKeys = queryParams.keys.toList()..sort();
+      final queryString = sortedKeys
+          .map((k) => '$k=${queryParams[k]}')
+          .join('&');
+      inputToHash = '$normalizedEndpoint?$queryString';
+    }
+
+    return sha256.convert(utf8.encode(inputToHash)).toString();
+  }
 }

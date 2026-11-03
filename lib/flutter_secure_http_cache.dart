@@ -6,7 +6,7 @@ import 'modules/cache_orchestrator/models/cache_orchestrator_models.dart';
 import 'modules/cache_repository/cache_repository.dart';
 import 'modules/cache_policy_engine/cache_policy_engine.dart';
 import 'modules/cryptography_engine/cryptography_engine.dart';
-import 'modules/data_serializer_and_classifier/data_serializer_and_classifier.dart';
+import 'modules/data_serializer/data_serializer.dart';
 import 'modules/http_client_module/http_client.dart';
 import 'modules/integrity_and_expiration_validator/integrity_and_expiration_validator.dart';
 import 'modules/key_management_module/key_manager.dart';
@@ -60,7 +60,7 @@ class FlutterSecureHttpCache implements CacheFacade {
               cryptographyEngine: CryptographyEngineImpl(
                 keyManager: keyManager,
               ),
-              dataSerializerAndClassifier: DataSerializerAndClassifierImpl(),
+              dataSerializerAndClassifier: DataSerializerImpl(),
             );
 
 
