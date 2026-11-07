@@ -1,12 +1,13 @@
 import 'dart:io' as io;
 import 'modules/cache_facade/cache_facade.dart';
 import 'modules/cache_facade/models/cache_facade_models.dart';
+import 'modules/cache_facade/models/cache_default_config.dart';
 import 'modules/cache_orchestrator/cache_orchestrator.dart';
 import 'modules/cache_orchestrator/models/cache_orchestrator_models.dart';
 import 'modules/cache_repository/cache_repository.dart';
 import 'modules/cache_policy_engine/cache_policy_engine.dart';
 import 'modules/cryptography_engine/cryptography_engine.dart';
-import 'modules/data_serializer_and_classifier/data_serializer_and_classifier.dart';
+import 'modules/data_serializer/data_serializer.dart';
 import 'modules/http_client_module/http_client.dart';
 import 'modules/integrity_and_expiration_validator/integrity_and_expiration_validator.dart';
 import 'modules/key_management_module/key_manager.dart';
@@ -18,6 +19,9 @@ import 'modules/root_integrity_validator/ios_jailbreak_detector.dart';
 
 export 'modules/cache_facade/cache_facade.dart';
 export 'modules/cache_facade/models/cache_facade_models.dart';
+export 'modules/cache_facade/models/cache_default_config.dart';
+export 'modules/cache_facade/models/cache_policy_strategy.dart';
+export 'modules/cache_policy_engine/models/cache_policy.dart';
 export 'modules/root_integrity_validator/root_integrity_validator.dart';
 export 'modules/root_integrity_validator/ios_jailbreak_detector.dart';
 export 'modules/root_integrity_validator/android_root_detector.dart';
@@ -27,22 +31,24 @@ class FlutterSecureHttpCache implements CacheFacade {
   final HttpClient _httpClient;
   final KeyManager _keyManager;
   final RootIntegrityValidator _rootIntegrityValidator;
+  final CacheDefaultConfig defaultConfig;
 
   FlutterSecureHttpCache({
+    CacheDefaultConfig defaultConfig = const CacheDefaultConfig(),
     CacheOrchestrator? cacheOrchestrator,
     HttpClient? httpClient,
     KeyManager? keyManager,
     RootIntegrityValidator? rootIntegrityValidator,
   }) : this._(
+          defaultConfig: defaultConfig,
           keyManager: keyManager ?? _getPlatformKeyManager(),
           rootIntegrityValidator: rootIntegrityValidator ?? _getPlatformRootValidator(),
           httpClient: httpClient ?? HttpClientImpl(),
           orchestrator: cacheOrchestrator,
         );
 
-
-  /// Helper constructor to avoid class duplication [HttpClientImpl] and [keyManager]
   FlutterSecureHttpCache._({
+    required this.defaultConfig,
     required KeyManager keyManager,
     required this._rootIntegrityValidator,
     required HttpClient httpClient,
@@ -56,13 +62,12 @@ class FlutterSecureHttpCache implements CacheFacade {
                 integrityAndExpirationValidator: IntegrityAndExpirationValidatorImpl(),
               ),
               integrityAndExpirationValidator: IntegrityAndExpirationValidatorImpl(),
-              cachePolicyEngine: CachePolicyEngineImpl(),
+              cachePolicyEngine: CachePolicyEngineImpl(defaultConfig: defaultConfig),
               cryptographyEngine: CryptographyEngineImpl(
                 keyManager: keyManager,
               ),
-              dataSerializerAndClassifier: DataSerializerAndClassifierImpl(),
+              dataSerializerAndClassifier: DataSerializerImpl(),
             );
-
 
   static KeyManager _getPlatformKeyManager() {
     try {

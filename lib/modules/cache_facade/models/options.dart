@@ -1,15 +1,15 @@
 import 'cache_options.dart';
 
 class Options {
-  final CacheOptions? cache;
+  final CacheOptions cache;
   final Map<String, dynamic>? headers;
   final int? sendTimeout;
-  final int? recieveTimeout;
+  final int? receiveTimeout;
 
-  Options({
-    this.cache,
+  const Options({
+    this.cache = const CacheOptions(),
     this.headers,
     this.sendTimeout,
-    this.recieveTimeout,
+    this.receiveTimeout,
   });
 }

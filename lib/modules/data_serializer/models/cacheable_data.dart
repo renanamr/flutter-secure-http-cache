@@ -1,9 +1,9 @@
 class CacheableData {
   final List<int> rawBytes;
-  final dynamic json;
+  final String contentType;
 
   CacheableData({
     required this.rawBytes,
-    required this.json,
+    required this.contentType,
   });
 }
