@@ -1,13 +1,19 @@
+import 'package:flutter_secure_http_cache/modules/cache_facade/models/cache_policy_strategy.dart';
+
 import 'cache_strategy.dart';
 
 class CacheOptions {
-  final CacheStrategy strategy;
-  final int? ttlOverride;
-  final String? cacheKeyPattern;
+  final CacheStrategy? strategy;
+  final CachePolicyStrategy? policyStrategy;
+  final Duration? ttlOverride;
+  final Duration? maxStorageOverride;
+  final bool hasSensitiveData;
 
-  CacheOptions({
-    required this.strategy,
+  const CacheOptions({
+    this.strategy,
     this.ttlOverride,
-    this.cacheKeyPattern,
+    this.maxStorageOverride,
+    this.hasSensitiveData = true,
+    this.policyStrategy,
   });
 }

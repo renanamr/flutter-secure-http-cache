@@ -194,8 +194,8 @@ class HttpClientImpl implements HttpClient {
 
   Duration _getTimeout(Options? options) {
     int timeoutSeconds = 30;
-    if (options?.recieveTimeout != null) {
-      timeoutSeconds = (options!.recieveTimeout!) ~/ 1000;
+    if (options?.receiveTimeout != null) {
+      timeoutSeconds = (options!.receiveTimeout!) ~/ 1000;
     }
     return Duration(seconds: timeoutSeconds > 0 ? timeoutSeconds : 30);
   }
