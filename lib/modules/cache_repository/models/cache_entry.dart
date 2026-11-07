@@ -8,6 +8,7 @@ class CacheEntry {
   final String? keyAlias;
   final DateTime createdAt;
   final int ttlSeconds;
+  final int maxStorageSeconds;
   final int schemaVersion;
 
   const CacheEntry({
@@ -15,6 +16,7 @@ class CacheEntry {
     required this.cipherText,
     required this.createdAt,
     required this.ttlSeconds,
+    required this.maxStorageSeconds,
     required this.schemaVersion,
     this.encryptNonce,
     this.authTag,
@@ -30,6 +32,7 @@ class CacheEntry {
       'key_alias': keyAlias,
       'created_at': createdAt.millisecondsSinceEpoch,
       'ttl_seconds': ttlSeconds,
+      'max_storage_seconds': maxStorageSeconds,
       'schema_version': schemaVersion,
     };
   }
@@ -53,6 +56,7 @@ class CacheEntry {
       keyAlias: json['key_alias'] as String?,
       createdAt: DateTime.fromMillisecondsSinceEpoch(json['created_at'] as int),
       ttlSeconds: json['ttl_seconds'] as int,
+      maxStorageSeconds: (json['max_storage_seconds'] as int?) ?? 0,
       schemaVersion: json['schema_version'] as int,
     );
   }

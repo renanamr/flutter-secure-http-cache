@@ -1,11 +1,22 @@
+/// Defines the strategies used to determine cache policy values,
+/// specifying whether they are obtained from HTTP response headers,
+/// the default configuration, or local endpoint parameters.
 enum CachePolicyStrategy {
-  /// Pega primeiramente com base no httpHeaders, caso não tenha usa a configuração base.
-  /// E em ambos os casos pode ser sobrescrito pelos parâmetros locais do endpoint
+  /// Prioritizes values from HTTP response headers and falls back
+  /// to the default configuration when they are unavailable.
+  /// Endpoint-specific parameters can override both sources.
+  ///
+  /// HTTP cache directives that prohibit storage are overridden
+  /// when the effective maximum storage duration is greater than zero.
   httpHeadersFirst,
 
-  /// Usa somente os parâmetros que vem da requisição Http
+  /// Uses only values provided by HTTP response headers.
+  /// If the response headers indicate that the response must not
+  /// be stored (e.g., Cache-Control: no-store), the response
+  /// will not be cached, regardless of local configuration.
   httpHeadersOnly,
 
-  /// Usa a configuração base, e pode ser sobrescrito pelos parâmetros locais do endpoint
-  configuration
+  /// Uses values from the default configuration, allowing them
+  /// to be overridden by endpoint-specific parameters.
+  configuration,
 }

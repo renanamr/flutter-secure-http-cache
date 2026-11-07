@@ -8,6 +8,7 @@ class CacheEntryTable {
             key_alias TEXT,
             created_at INTEGER NOT NULL,
             ttl_seconds INTEGER NOT NULL,
+            max_storage_seconds INTEGER NOT NULL,
             schema_version INTEGER NOT NULL
           )
         ''';

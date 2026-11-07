@@ -1,27 +1,35 @@
+import 'package:flutter_secure_http_cache/flutter_secure_http_cache.dart';
 import 'package:flutter_secure_http_cache/modules/http_client_module/http_client.dart';
 import 'package:flutter_secure_http_cache/modules/http_client_module/models/http_response.dart';
 
-import '../cache_facade/models/cache_facade_models.dart';
 import 'models/cache_orchestrator_models.dart';
 import '../cache_repository/cache_repository.dart';
+import '../cache_repository/models/cache_entry.dart';
 import '../integrity_and_expiration_validator/integrity_and_expiration_validator.dart';
 import '../cache_policy_engine/cache_policy_engine.dart';
 import '../cryptography_engine/cryptography_engine.dart';
 import '../data_serializer/data_serializer.dart';
+import '../data_serializer/models/cacheable_data.dart';
 
 abstract interface class CacheOrchestrator {
   Future<RequestResult> resolve({
     required String endpoint,
     Map<String, dynamic>? queryParams,
-    Options? options
+    Options? options,
   });
   Future<SweepReport> validateAll();
   Future<void> invalidate(String endpoint);
   Future<void> deleteAllCache();
-  Future<CacheResult> getCache({required String endpoint, Options? options});
+  Future<CacheResult> getCache({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    Options? options,
+  });
   Future<void> saveCache({
     required String endpoint,
-    required HttpResponse httpResponse
+    Map<String, dynamic>? queryParams,
+    required HttpResponse httpResponse,
+    required CachePolicy policy,
   });
 }
 
@@ -32,7 +40,6 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   final CryptographyEngine cryptographyEngine;
   final DataSerializer dataSerializerAndClassifier;
   final HttpClient httpClient;
-
 
   CacheOrchestratorImpl({
     required this.httpClient,
@@ -47,24 +54,52 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   Future<RequestResult> resolve({
     required String endpoint,
     Map<String, dynamic>? queryParams,
-    Options? options
+    Options? options,
   }) async {
-    //TODO: adicionar fluxos de estratégias de cache, verificação e save de cache
-    final httpResponse = await httpClient.get(
-      endpoint: endpoint,
-      queryParams: queryParams,
-      options: options,
-    );
-    
-    saveCache(endpoint: endpoint, httpResponse: httpResponse);
+    try {
+      final httpResponse = await httpClient.get(
+        endpoint: endpoint,
+        queryParams: queryParams,
+        options: options,
+      );
 
+      final policy = cachePolicyEngine.resolvePolicy(
+        cacheOptions: options?.cache,
+        responseHeaders: httpResponse.headers,
+      );
 
-    return RequestResult(
-      statusCode: httpResponse.statusCode,
-      headers: httpResponse.headers,
-      body: httpResponse.body,
-      cacheOrigin: CacheOrigin.network,
-    );
+      if (policy.saveCache) {
+        await saveCache(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          httpResponse: httpResponse,
+          policy: policy,
+        );
+      }
+
+      return RequestResult(
+        statusCode: httpResponse.statusCode,
+        headers: httpResponse.headers,
+        body: httpResponse.body,
+        cacheOrigin: CacheOrigin.network,
+      );
+    } catch (e) {
+      try {
+        final cacheResult = await getCache(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          options: options,
+        );
+        return RequestResult(
+          statusCode: 200,
+          headers: {},
+          body: cacheResult.json,
+          cacheOrigin: CacheOrigin.cacheFallback,
+        );
+      } catch (_) {
+        rethrow;
+      }
+    }
   }
 
   @override
@@ -79,15 +114,57 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   @override
   Future<CacheResult> getCache({
     required String endpoint,
-    Options? options
-  }) => throw UnimplementedError();
+    Map<String, dynamic>? queryParams,
+    Options? options,
+  }) async {
+    final cacheKey = await cryptographyEngine.encryptEndpoint(
+      endpoint: endpoint,
+      queryParams: queryParams,
+    );
+
+    final entry = await cacheRepository.read(cacheKey);
+    if (entry == null) {
+      throw Exception('Cache miss for endpoint: $endpoint');
+    }
+
+    final body = await dataSerializerAndClassifier.fromCacheable(
+      CacheableData(
+        rawBytes: entry.cipherText,
+        contentType: 'application/json',
+      ),
+    );
+
+    return CacheResult(
+      json: body,
+      origin: CacheOrigin.cacheLocal,
+    );
+  }
 
   @override
   Future<void> saveCache({
     required String endpoint,
-    required HttpResponse httpResponse
+    Map<String, dynamic>? queryParams,
+    required HttpResponse httpResponse,
+    required CachePolicy policy,
   }) async {
+    final cacheKey = await cryptographyEngine.encryptEndpoint(
+      endpoint: endpoint,
+      queryParams: queryParams,
+    );
 
+    final cacheableData =
+        await dataSerializerAndClassifier.toCacheable(httpResponse);
 
+    final now = DateTime.now();
+    final entry = CacheEntry(
+      cacheKey: cacheKey,
+      cipherText: cacheableData.rawBytes,
+      createdAt: now,
+      ttlSeconds: policy.ttl.inSeconds,
+      maxStorageSeconds: policy.maxStorage.inSeconds,
+      schemaVersion: 1,
+    );
+
+    await cacheRepository.save(key: cacheKey, entry: entry);
   }
 }
