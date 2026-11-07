@@ -8,6 +8,7 @@ import '../cache_repository/models/cache_entry.dart';
 import '../integrity_and_expiration_validator/integrity_and_expiration_validator.dart';
 import '../cache_policy_engine/cache_policy_engine.dart';
 import '../cryptography_engine/cryptography_engine.dart';
+import '../cryptography_engine/models/encrypted_payload.dart';
 import '../data_serializer/data_serializer.dart';
 import '../data_serializer/models/cacheable_data.dart';
 
@@ -127,9 +128,29 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
       throw Exception('Cache miss for endpoint: $endpoint');
     }
 
+    List<int> rawBytes;
+
+    if (entry.keyAlias != null) {
+      final encryptedPayload = EncryptedPayload(
+        cipherText: entry.cipherText,
+        encryptNonce: entry.encryptNonce!,
+        authTag: entry.authTag!,
+        keyAlias: entry.keyAlias!,
+        algorithmId: 'AES-256-GCM',
+      );
+
+      rawBytes = await cryptographyEngine.decrypt(
+        payload: encryptedPayload,
+        createdAt: entry.createdAt,
+        ttlSeconds: entry.ttlSeconds,
+      );
+    } else {
+      rawBytes = entry.cipherText;
+    }
+
     final body = await dataSerializerAndClassifier.fromCacheable(
       CacheableData(
-        rawBytes: entry.cipherText,
+        rawBytes: rawBytes,
         contentType: 'application/json',
       ),
     );
@@ -156,14 +177,36 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
         await dataSerializerAndClassifier.toCacheable(httpResponse);
 
     final now = DateTime.now();
-    final entry = CacheEntry(
-      cacheKey: cacheKey,
-      cipherText: cacheableData.rawBytes,
-      createdAt: now,
-      ttlSeconds: policy.ttl.inSeconds,
-      maxStorageSeconds: policy.maxStorage.inSeconds,
-      schemaVersion: 1,
-    );
+    CacheEntry entry;
+
+    if (policy.hasSensitiveData) {
+      final encryptedPayload = await cryptographyEngine.encrypt(
+        plainText: cacheableData.rawBytes,
+        createdAt: now,
+        ttlSeconds: policy.ttl.inSeconds,
+      );
+
+      entry = CacheEntry(
+        cacheKey: cacheKey,
+        cipherText: encryptedPayload.cipherText,
+        encryptNonce: encryptedPayload.encryptNonce,
+        authTag: encryptedPayload.authTag,
+        keyAlias: encryptedPayload.keyAlias,
+        createdAt: now,
+        ttlSeconds: policy.ttl.inSeconds,
+        maxStorageSeconds: policy.maxStorage.inSeconds,
+        schemaVersion: 1,
+      );
+    } else {
+      entry = CacheEntry(
+        cacheKey: cacheKey,
+        cipherText: cacheableData.rawBytes,
+        createdAt: now,
+        ttlSeconds: policy.ttl.inSeconds,
+        maxStorageSeconds: policy.maxStorage.inSeconds,
+        schemaVersion: 1,
+      );
+    }
 
     await cacheRepository.save(key: cacheKey, entry: entry);
   }
