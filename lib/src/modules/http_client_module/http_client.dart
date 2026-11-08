@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io' as io;
-import 'package:flutter_secure_http_cache/flutter_secure_http_cache.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:crypto/crypto.dart';
+import '../cache_facade/models/options.dart';
 import 'models/http_client_models.dart';
 
 abstract interface class HttpClient {

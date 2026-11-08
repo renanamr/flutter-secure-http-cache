@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_http_cache/modules/http_client_module/models/http_response.dart';
+import 'package:flutter_secure_http_cache/src/modules/http_client_module/models/http_response.dart';
 import 'models/cacheable_data.dart';
 
 abstract interface class DataSerializer {

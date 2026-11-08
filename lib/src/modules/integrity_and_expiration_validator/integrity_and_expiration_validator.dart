@@ -1,0 +1,50 @@
+import '../cache_repository/models/cache_entry.dart';
+import '../cryptography_engine/cryptography_engine.dart';
+import '../cryptography_engine/models/encrypted_payload.dart';
+
+abstract interface class IntegrityAndExpirationValidator {
+  Future<bool> isExpired({required CacheEntry entry});
+  Future<bool> isCorrupted(CacheEntry entry);
+}
+
+class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValidator {
+  final CryptographyEngine cryptographyEngine;
+
+  IntegrityAndExpirationValidatorImpl({required this.cryptographyEngine});
+
+  @override
+  Future<bool> isExpired({required CacheEntry entry}) async {
+    final expirationDate = entry.createdAt.add(Duration(seconds: entry.ttlSeconds));
+    return DateTime.now().isAfter(expirationDate);
+  }
+
+  @override
+  Future<bool> isCorrupted(CacheEntry entry) async {
+    if (entry.cipherText.isEmpty && entry.ttlSeconds > 0) {
+      return true;
+    }
+
+    if (entry.keyAlias != null && entry.encryptNonce != null && entry.authTag != null) {
+      try {
+        final payload = EncryptedPayload(
+          cipherText: entry.cipherText,
+          encryptNonce: entry.encryptNonce!,
+          authTag: entry.authTag!,
+          keyAlias: entry.keyAlias!,
+          algorithmId: 'AES-256-GCM',
+        );
+
+        await cryptographyEngine.decrypt(
+          payload: payload,
+          createdAt: entry.createdAt,
+          ttlSeconds: entry.ttlSeconds,
+        );
+        return false;
+      } catch (_) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+}

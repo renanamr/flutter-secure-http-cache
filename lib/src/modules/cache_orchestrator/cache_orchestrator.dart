@@ -1,7 +1,8 @@
 import 'package:flutter_secure_http_cache/flutter_secure_http_cache.dart';
-import 'package:flutter_secure_http_cache/modules/http_client_module/http_client.dart';
-import 'package:flutter_secure_http_cache/modules/http_client_module/models/http_response.dart';
+import 'package:flutter_secure_http_cache/src/modules/http_client_module/http_client.dart';
+import 'package:flutter_secure_http_cache/src/modules/http_client_module/models/http_response.dart';
 
+import '../cache_policy_engine/models/cache_policy.dart';
 import 'models/cache_orchestrator_models.dart';
 import '../cache_repository/cache_repository.dart';
 import '../cache_repository/models/cache_entry.dart';
@@ -57,49 +58,34 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
     Map<String, dynamic>? queryParams,
     Options? options,
   }) async {
-    try {
-      final httpResponse = await httpClient.get(
-        endpoint: endpoint,
-        queryParams: queryParams,
-        options: options,
-      );
+    final strategy =
+        options?.cache.strategy ?? CacheStrategy.networkFirstFallbackCache;
 
-      final policy = cachePolicyEngine.resolvePolicy(
-        cacheOptions: options?.cache,
-        responseHeaders: httpResponse.headers,
-      );
-
-      if (policy.saveCache) {
-        await saveCache(
-          endpoint: endpoint,
-          queryParams: queryParams,
-          httpResponse: httpResponse,
-          policy: policy,
-        );
-      }
-
-      return RequestResult(
-        statusCode: httpResponse.statusCode,
-        headers: httpResponse.headers,
-        body: httpResponse.body,
-        cacheOrigin: CacheOrigin.network,
-      );
-    } catch (e) {
-      try {
-        final cacheResult = await getCache(
+    switch (strategy) {
+      case CacheStrategy.cacheFirst:
+        return _handleCacheFirst(
           endpoint: endpoint,
           queryParams: queryParams,
           options: options,
         );
-        return RequestResult(
-          statusCode: 200,
-          headers: {},
-          body: cacheResult.json,
-          cacheOrigin: CacheOrigin.cacheFallback,
+      case CacheStrategy.networkFirstFallbackCache:
+        return _handleNetworkFirstFallbackCache(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          options: options,
         );
-      } catch (_) {
-        rethrow;
-      }
+      case CacheStrategy.networkOnly:
+        return _handleNetworkOnly(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          options: options,
+        );
+      case CacheStrategy.cacheOnly:
+        return _handleCacheOnly(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          options: options,
+        );
     }
   }
 
@@ -107,7 +93,10 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   Future<SweepReport> validateAll() => throw UnimplementedError();
 
   @override
-  Future<void> invalidate(String endpoint) => throw UnimplementedError();
+  Future<void> invalidate(String endpoint) async {
+    final cacheKey = await cryptographyEngine.encryptEndpoint(endpoint: endpoint);
+    await cacheRepository.delete(cacheKey);
+  }
 
   @override
   Future<void> deleteAllCache() => cacheRepository.deleteAll();
@@ -125,11 +114,20 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
 
     final entry = await cacheRepository.read(cacheKey);
     if (entry == null) {
-      throw Exception('Cache miss for endpoint: $endpoint');
+      throw Exception('Cache miss: No cached entry found for endpoint: $endpoint');
     }
 
+    if(await integrityAndExpirationValidator.isExpired(entry: entry)){
+      await invalidate(endpoint);
+      throw Exception('Cache invalid (expired) for endpoint: $endpoint');
+    }
+    
+    if(await integrityAndExpirationValidator.isCorrupted(entry)){
+      await invalidate(endpoint);
+      throw Exception('Cache invalid (corrupted) for endpoint: $endpoint');
+    }
+    
     List<int> rawBytes;
-
     if (entry.keyAlias != null) {
       final encryptedPayload = EncryptedPayload(
         cipherText: entry.cipherText,
@@ -209,5 +207,131 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
     }
 
     await cacheRepository.save(key: cacheKey, entry: entry);
+  }
+
+  Future<RequestResult> _handleCacheFirst({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    Options? options,
+  }) async {
+    try {
+      final cacheResult = await getCache(
+        endpoint: endpoint,
+        queryParams: queryParams,
+        options: options,
+      );
+
+      return RequestResult(
+        statusCode: 200,
+        headers: {},
+        body: cacheResult.json,
+        cacheOrigin: CacheOrigin.cacheLocal,
+      );
+    } catch (_) {
+      return _fetchFromNetwork(
+        endpoint: endpoint,
+        queryParams: queryParams,
+        options: options,
+      );
+    }
+  }
+
+  Future<RequestResult> _handleNetworkFirstFallbackCache({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    Options? options,
+  }) async {
+    try {
+      return await _fetchFromNetwork(
+        endpoint: endpoint,
+        queryParams: queryParams,
+        options: options,
+      );
+    } catch (networkError) {
+      try {
+        final cacheResult = await getCache(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          options: options,
+        );
+
+        return RequestResult(
+          statusCode: 200,
+          headers: {},
+          body: cacheResult.json,
+          cacheOrigin: CacheOrigin.cacheFallback,
+        );
+      } catch (_) {
+        rethrow;
+      }
+    }
+  }
+
+  Future<RequestResult> _handleNetworkOnly({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    Options? options,
+  }) async {
+    return await _fetchFromNetwork(
+      endpoint: endpoint,
+      options: options,
+      queryParams: queryParams,
+    );
+  }
+
+  Future<RequestResult> _handleCacheOnly({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    Options? options,
+  }) async {
+    try {
+      final cacheResult = await getCache(
+        endpoint: endpoint,
+        queryParams: queryParams,
+        options: options,
+      );
+
+      return RequestResult(
+        statusCode: 200,
+        headers: {},
+        body: cacheResult.json,
+        cacheOrigin: CacheOrigin.cacheLocal,
+      );
+    } catch (e) {
+      throw Exception('CacheOnly strategy failed: ${e.toString()}');
+    }
+  }
+
+  Future<RequestResult> _fetchFromNetwork({
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    Options? options,
+  }) async {
+    final httpResponse = await httpClient.get(
+      endpoint: endpoint,
+      queryParams: queryParams,
+      options: options,
+    );
+
+    final policy = cachePolicyEngine.resolvePolicy(
+      cacheOptions: options?.cache,
+      responseHeaders: httpResponse.headers,
+    );
+
+    if (policy.saveCache) {
+      await saveCache(
+        endpoint: endpoint,
+        queryParams: queryParams,
+        httpResponse: httpResponse,
+        policy: policy,
+      );
+    }
+
+    return RequestResult(
+      statusCode: httpResponse.statusCode,
+      headers: httpResponse.headers,
+      body: httpResponse.body,
+      cacheOrigin: CacheOrigin.network,
+    );
   }
 }
