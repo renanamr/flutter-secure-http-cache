@@ -11,7 +11,73 @@ An enterprise-grade, architecture-driven, encrypted HTTP caching library for Flu
 - **SHA-256 Obfuscated Cache Keys**: Endpoint URLs and query parameters are hashed to prevent exposure of sensitive query strings and user identifiers in local databases.
 - **Flexible Cache Policies**: Configurable Cache-Control strategies (`cacheFirst`, `networkFirstFallbackCache`, `networkOnly`, `cacheOnly`) and policy resolution strategies (`httpHeadersFirst`, `httpHeadersOnly`, `configuration`).
 - **SQLite Local Persistence**: Embedded database engine (`sqflite`) for fast, local cache storage and automatic expiration management.
+- **Root & Jailbreak Detection**: Comprehensive device integrity verification helpers (`AndroidRootDetector` and `IosJailbreakDetector`).
 - **Certificate Pinning & OWASP Compliance**: Configurable SSL/TLS pinning with built-in request timeouts to protect against Man-in-the-Middle (MitM) attacks.
+
+---
+
+## Platform Setup & Permissions
+
+### Android Setup
+
+Add the following permissions and `<queries>` declarations to your `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for network requests -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+
+    <!-- Required on Android 11+ (API 30+) for root management package detection -->
+    <queries>
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="eu.chainfire.supersu" />
+        <package android:name="com.noshufou.android.su" />
+        <package android:name="com.koushikdutta.superuser" />
+    </queries>
+
+    <application ...>
+        ...
+    </application>
+</manifest>
+```
+
+#### Android Storage & Security Notes:
+- **Internet (`android.permission.INTERNET`)**: Required for HTTP API calls.
+- **Network State (`android.permission.ACCESS_NETWORK_STATE`)**: Recommended to check connectivity.
+- **Root Detection**: Inspects `su` binaries, environment `PATH`, build tags (`test-keys`), build types (`userdebug`/`eng`), and root packages.
+- **SQLite Database**: Saved securely in the app's sandboxed directory (`/data/data/<package>/databases/`). No extra permissions required.
+- **Android Keystore**: Uses native Android Keystore API for hardware-backed encryption key management.
+
+---
+
+### iOS Setup
+
+Add URL schemes to `ios/Runner/Info.plist` for jailbreak detection query support:
+
+```xml
+<key>LSApplicationQueriesSchemes</key>
+<array>
+    <string>cydia</string>
+    <string>sileo</string>
+    <string>zbra</string>
+</array>
+```
+
+If making HTTP (non-HTTPS) requests in local development, configure App Transport Security in `ios/Runner/Info.plist`:
+
+```xml
+<key>NSAppTransportSecurity</key>
+<dict>
+    <key>NSAllowsArbitraryLoads</key>
+    <true/>
+</dict>
+```
+
+#### iOS Storage & Security Notes:
+- **Keychain Services**: Uses iOS Keychain Services with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` for encrypted key storage.
+- **SQLite Database**: Saved in the app's private sandboxed `Library/Databases/` folder.
+- **Jailbreak Detection**: Inspects restricted system paths (`/Applications/Cydia.app`, `/Library/MobileSubstrate`), sandbox write access outside container, environment `PATH`, and custom URL schemes.
 
 ---
 

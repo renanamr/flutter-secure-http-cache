@@ -8,6 +8,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
+import java.io.File
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
 
@@ -27,6 +28,9 @@ class FlutterSecureHttpCachePlugin : FlutterPlugin, MethodCallHandler {
             when (call.method) {
                 "getPlatformVersion" -> {
                     result.success("Android ${android.os.Build.VERSION.RELEASE}")
+                }
+                "isDeviceCompromised" -> {
+                    result.success(checkRoot())
                 }
                 "generateKey" -> {
                     generateAesKey(alias)
@@ -68,6 +72,73 @@ class FlutterSecureHttpCachePlugin : FlutterPlugin, MethodCallHandler {
         } catch (e: Exception) {
             result.error("KEYSTORE_ERROR", e.message, null)
         }
+    }
+
+    private fun checkRoot(): Boolean {
+        return checkBuildTags() || checkBuildType() || checkSuPaths() || checkPathEnvForSu() || checkRootPackages()
+    }
+
+    private fun checkBuildTags(): Boolean {
+        val buildTags: String? = android.os.Build.TAGS
+        return buildTags != null && buildTags.contains("test-keys")
+    }
+
+    private fun checkBuildType(): Boolean {
+        val buildType: String? = android.os.Build.TYPE
+        return buildType != null && (buildType == "userdebug" || buildType == "eng")
+    }
+
+    private fun checkSuPaths(): Boolean {
+        val paths = arrayOf(
+            "/system/app/Superuser.apk",
+            "/sbin/su",
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/data/local/xbin/su",
+            "/data/local/bin/su",
+            "/system/sd/xbin/su",
+            "/system/bin/failsafe/su",
+            "/data/local/su",
+            "/su/bin/su"
+        )
+        for (path in paths) {
+            if (File(path).exists()) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun checkPathEnvForSu(): Boolean {
+        val pathEnv = java.lang.System.getenv("PATH") ?: return false
+        val directories = pathEnv.split(":")
+        for (dir in directories) {
+            val file = File(dir, "su")
+            if (file.exists()) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun checkRootPackages(): Boolean {
+        val rootPackages = arrayOf(
+            "com.noshufou.android.su",
+            "com.thirdparty.superuser",
+            "eu.chainfire.supersu",
+            "com.topjohnwu.magisk",
+            "com.koushikdutta.superuser"
+        )
+        val pm = context.packageManager
+        for (pkg in rootPackages) {
+            try {
+                pm.getPackageInfo(pkg, 0)
+                return true
+            } catch (e: Exception) {
+                // Package not found
+            }
+        }
+        return false
     }
 
     private fun generateAesKey(alias: String) {
