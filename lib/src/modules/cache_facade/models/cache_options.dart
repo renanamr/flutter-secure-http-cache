@@ -1,4 +1,4 @@
-import 'package:flutter_secure_http_cache/modules/cache_facade/models/cache_policy_strategy.dart';
+import 'package:flutter_secure_http_cache/src/modules/cache_facade/models/cache_policy_strategy.dart';
 
 import 'cache_strategy.dart';
 

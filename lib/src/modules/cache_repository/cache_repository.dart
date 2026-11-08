@@ -1,4 +1,4 @@
-import 'package:flutter_secure_http_cache/modules/cache_repository/utils/cache_entry_table.dart';
+import 'package:flutter_secure_http_cache/src/modules/cache_repository/utils/cache_entry_table.dart';
 
 import 'models/cache_entry.dart';
 import '../integrity_and_expiration_validator/integrity_and_expiration_validator.dart';

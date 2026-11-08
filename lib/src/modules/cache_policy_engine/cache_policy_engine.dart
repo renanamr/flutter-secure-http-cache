@@ -62,11 +62,13 @@ class CachePolicyEngineImpl implements CachePolicyEngine {
       }
     }
 
+    final effectiveSaveCache = (maxStorage > Duration.zero || ttl > Duration.zero) ? saveCache : false;
+
     return CachePolicy(
-      saveCache: maxStorage == Duration(seconds: 0) ? false : saveCache,
+      saveCache: effectiveSaveCache,
       hasSensitiveData: hasSensitiveData,
       ttl: ttl,
-      maxStorage: maxStorage,
+      maxStorage: maxStorage > Duration.zero ? maxStorage : ttl,
     );
   }
 }

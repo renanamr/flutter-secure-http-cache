@@ -1,7 +1,8 @@
 import 'package:flutter_secure_http_cache/flutter_secure_http_cache.dart';
-import 'package:flutter_secure_http_cache/modules/http_client_module/http_client.dart';
-import 'package:flutter_secure_http_cache/modules/http_client_module/models/http_response.dart';
+import 'package:flutter_secure_http_cache/src/modules/http_client_module/http_client.dart';
+import 'package:flutter_secure_http_cache/src/modules/http_client_module/models/http_response.dart';
 
+import '../cache_policy_engine/models/cache_policy.dart';
 import 'models/cache_orchestrator_models.dart';
 import '../cache_repository/cache_repository.dart';
 import '../cache_repository/models/cache_entry.dart';
