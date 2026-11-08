@@ -92,7 +92,17 @@ class FakeCacheRepository implements CacheRepository {
   }
 
   @override
-  Future<int> clearExpired() async => 0;
+  Future<int> clearExpired() async {
+    final now = DateTime.now();
+    final expiredKeys = store.entries
+        .where((e) => now.isAfter(e.value.createdAt.add(Duration(seconds: e.value.maxStorageSeconds))))
+        .map((e) => e.key)
+        .toList();
+    for (final k in expiredKeys) {
+      store.remove(k);
+    }
+    return expiredKeys.length;
+  }
 
   @override
   Future<List<CacheEntry>> readAll() async => store.values.toList();
@@ -163,12 +173,34 @@ void main() {
       expect(fakeHttpClient.callCount, 1);
     });
 
-    test('cacheFirst invalidates expired entry and fetches from network', () async {
+    test('cacheFirst invalidates entry exceeding maxStorage and fetches from network', () async {
       final cacheKey = await cryptoEngine.encryptEndpoint(endpoint: testEndpoint);
       fakeCacheRepo.store[cacheKey] = CacheEntry(
         cacheKey: cacheKey,
         cipherText: [1, 2, 3],
         createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+        ttlSeconds: 60,
+        maxStorageSeconds: 600,
+        schemaVersion: 1,
+      );
+
+      fakeHttpClient.mockResponse = HttpResponse(statusCode: 200, headers: {}, body: {'data': 'fresh_data'});
+
+      final result = await orchestrator.resolve(
+        endpoint: testEndpoint,
+        options: const Options(cache: CacheOptions(strategy: CacheStrategy.cacheFirst)),
+      );
+
+      expect(result.cacheOrigin, CacheOrigin.network);
+      expect(fakeHttpClient.callCount, 1);
+    });
+
+    test('cacheFirst falls back to network on TTL expired without invalidating entry if maxStorage valid', () async {
+      final cacheKey = await cryptoEngine.encryptEndpoint(endpoint: testEndpoint);
+      fakeCacheRepo.store[cacheKey] = CacheEntry(
+        cacheKey: cacheKey,
+        cipherText: [1, 2, 3],
+        createdAt: DateTime.now().subtract(const Duration(seconds: 120)),
         ttlSeconds: 60,
         maxStorageSeconds: 600,
         schemaVersion: 1,
@@ -215,6 +247,25 @@ void main() {
       expect(result.body['data'], 'fallback_cached');
     });
 
+    test('networkFirstFallbackCache serves stale cache (TTL expired, maxStorage valid) when network fails', () async {
+      await orchestrator.saveCache(
+        endpoint: testEndpoint,
+        httpResponse: HttpResponse(statusCode: 200, headers: {}, body: {'data': 'stale_fallback'}),
+        policy: const CachePolicy(saveCache: true, hasSensitiveData: false, ttl: Duration(seconds: 1), maxStorage: Duration(hours: 1)),
+      );
+
+      await Future.delayed(const Duration(milliseconds: 1100));
+      fakeHttpClient.mockError = Exception('Network connection error');
+
+      final result = await orchestrator.resolve(
+        endpoint: testEndpoint,
+        options: const Options(cache: CacheOptions(strategy: CacheStrategy.networkFirstFallbackCache)),
+      );
+
+      expect(result.cacheOrigin, CacheOrigin.cacheFallback);
+      expect(result.body['data'], 'stale_fallback');
+    });
+
     test('networkFirstFallbackCache rethrows network error if cache miss occurs on fallback', () async {
       fakeHttpClient.mockError = Exception('Network connection error');
 
@@ -253,6 +304,25 @@ void main() {
 
       expect(result.cacheOrigin, CacheOrigin.cacheLocal);
       expect(result.body['data'], 'cache_only_data');
+      expect(fakeHttpClient.callCount, 0);
+    });
+
+    test('cacheOnly returns stale cache (TTL expired, maxStorage valid)', () async {
+      await orchestrator.saveCache(
+        endpoint: testEndpoint,
+        httpResponse: HttpResponse(statusCode: 200, headers: {}, body: {'data': 'cache_only_stale'}),
+        policy: const CachePolicy(saveCache: true, hasSensitiveData: false, ttl: Duration(seconds: 1), maxStorage: Duration(hours: 1)),
+      );
+
+      await Future.delayed(const Duration(milliseconds: 1100));
+
+      final result = await orchestrator.resolve(
+        endpoint: testEndpoint,
+        options: const Options(cache: CacheOptions(strategy: CacheStrategy.cacheOnly)),
+      );
+
+      expect(result.cacheOrigin, CacheOrigin.cacheLocal);
+      expect(result.body['data'], 'cache_only_stale');
       expect(fakeHttpClient.callCount, 0);
     });
 
@@ -308,15 +378,16 @@ void main() {
       expect(fakeCacheRepo.store, isEmpty);
     });
 
-    test('invalidate deletes specific endpoint entry', () async {
+    test('invalidate deletes specific endpoint entry by cache key', () async {
       await orchestrator.saveCache(
         endpoint: testEndpoint,
         httpResponse: HttpResponse(statusCode: 200, headers: {}, body: {'data': 'val'}),
         policy: const CachePolicy(saveCache: true, hasSensitiveData: false, ttl: Duration(minutes: 5), maxStorage: Duration(hours: 1)),
       );
 
+      final cacheKey = await cryptoEngine.encryptEndpoint(endpoint: testEndpoint);
       expect(fakeCacheRepo.store, isNotEmpty);
-      await orchestrator.invalidate(testEndpoint);
+      await orchestrator.invalidate(cacheKey);
       expect(fakeCacheRepo.store, isEmpty);
     });
   });

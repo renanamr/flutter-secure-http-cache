@@ -4,6 +4,7 @@ import '../cryptography_engine/models/encrypted_payload.dart';
 
 abstract interface class IntegrityAndExpirationValidator {
   Future<bool> isExpired({required CacheEntry entry});
+  Future<bool> isTtlExpired({required CacheEntry entry});
   Future<bool> isCorrupted(CacheEntry entry);
 }
 
@@ -14,8 +15,14 @@ class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValid
 
   @override
   Future<bool> isExpired({required CacheEntry entry}) async {
-    final expirationDate = entry.createdAt.add(Duration(seconds: entry.ttlSeconds));
+    final expirationDate = entry.createdAt.add(Duration(seconds: entry.maxStorageSeconds));
     return DateTime.now().isAfter(expirationDate);
+  }
+
+  @override
+  Future<bool> isTtlExpired({required CacheEntry entry}) async {
+    final ttlExpirationDate = entry.createdAt.add(Duration(seconds: entry.ttlSeconds));
+    return DateTime.now().isAfter(ttlExpirationDate);
   }
 
   @override

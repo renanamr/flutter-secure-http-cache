@@ -9,6 +9,8 @@ abstract interface class CachePolicyEngine {
     required CacheOptions? cacheOptions,
     Map<String, String>? responseHeaders,
   });
+
+  bool allowStaleCache(CacheStrategy? strategy);
 }
 
 class CachePolicyEngineImpl implements CachePolicyEngine {
@@ -71,4 +73,13 @@ class CachePolicyEngineImpl implements CachePolicyEngine {
       maxStorage: maxStorage > Duration.zero ? maxStorage : ttl,
     );
   }
+
+  @override
+  bool allowStaleCache(CacheStrategy? strategy){
+    strategy = strategy ?? defaultConfig.cacheStrategy;
+
+    return strategy == CacheStrategy.cacheOnly ||
+        strategy == CacheStrategy.networkFirstFallbackCache;
+  }
+
 }

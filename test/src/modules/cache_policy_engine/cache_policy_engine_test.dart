@@ -82,5 +82,15 @@ void main() {
       expect(policy.ttl, const Duration(minutes: 60));
       expect(policy.hasSensitiveData, isFalse);
     });
+
+    test('allowStaleCache is true for cacheOnly and networkFirstFallbackCache strategies', () {
+      final engine = CachePolicyEngineImpl();
+
+      expect(engine.allowStaleCache(CacheStrategy.cacheOnly), isTrue);
+      expect(engine.allowStaleCache(CacheStrategy.networkFirstFallbackCache), isTrue);
+      expect(engine.allowStaleCache(CacheStrategy.cacheFirst), isFalse);
+      expect(engine.allowStaleCache(CacheStrategy.networkOnly), isFalse);
+      expect(engine.allowStaleCache(null), isTrue); // fallback to defaultConfig (networkFirstFallbackCache)
+    });
   });
 }

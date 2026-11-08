@@ -135,6 +135,12 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
       throw Exception('Cache miss: No cached entry found for endpoint: $endpoint');
     }
 
+    if (await integrityAndExpirationValidator.isTtlExpired(entry: entry)) {
+      if (!cachePolicyEngine.allowStaleCache(options?.cache.strategy)) {
+        throw Exception('Cache invalid (TTL expired) for endpoint: $endpoint');
+      }
+    }
+
     if (await integrityAndExpirationValidator.isExpired(entry: entry)) {
       await invalidate(cacheKey);
       throw Exception('Cache invalid (expired) for endpoint: $endpoint');

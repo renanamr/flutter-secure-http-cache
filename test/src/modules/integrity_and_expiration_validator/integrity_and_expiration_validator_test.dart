@@ -44,21 +44,7 @@ void main() {
   });
 
   group('IntegrityAndExpirationValidator Tests - Comprehensive Coverage', () {
-    test('isExpired returns false for non-expired CacheEntry', () async {
-      final entry = CacheEntry(
-        cacheKey: 'test_key',
-        cipherText: [1, 2, 3],
-        createdAt: DateTime.now(),
-        ttlSeconds: 300,
-        maxStorageSeconds: 600,
-        schemaVersion: 1,
-      );
-
-      final expired = await validator.isExpired(entry: entry);
-      expect(expired, isFalse);
-    });
-
-    test('isExpired returns true for expired CacheEntry', () async {
+    test('isExpired returns false when maxStorageSeconds has not been exceeded', () async {
       final entry = CacheEntry(
         cacheKey: 'test_key',
         cipherText: [1, 2, 3],
@@ -69,7 +55,49 @@ void main() {
       );
 
       final expired = await validator.isExpired(entry: entry);
+      expect(expired, isFalse);
+    });
+
+    test('isExpired returns true when maxStorageSeconds has been exceeded', () async {
+      final entry = CacheEntry(
+        cacheKey: 'test_key',
+        cipherText: [1, 2, 3],
+        createdAt: DateTime.now().subtract(const Duration(seconds: 700)),
+        ttlSeconds: 30,
+        maxStorageSeconds: 600,
+        schemaVersion: 1,
+      );
+
+      final expired = await validator.isExpired(entry: entry);
       expect(expired, isTrue);
+    });
+
+    test('isTtlExpired returns false when ttlSeconds has not been exceeded', () async {
+      final entry = CacheEntry(
+        cacheKey: 'test_key',
+        cipherText: [1, 2, 3],
+        createdAt: DateTime.now(),
+        ttlSeconds: 300,
+        maxStorageSeconds: 600,
+        schemaVersion: 1,
+      );
+
+      final ttlExpired = await validator.isTtlExpired(entry: entry);
+      expect(ttlExpired, isFalse);
+    });
+
+    test('isTtlExpired returns true when ttlSeconds has been exceeded', () async {
+      final entry = CacheEntry(
+        cacheKey: 'test_key',
+        cipherText: [1, 2, 3],
+        createdAt: DateTime.now().subtract(const Duration(seconds: 100)),
+        ttlSeconds: 30,
+        maxStorageSeconds: 600,
+        schemaVersion: 1,
+      );
+
+      final ttlExpired = await validator.isTtlExpired(entry: entry);
+      expect(ttlExpired, isTrue);
     });
 
     test('isCorrupted returns false for valid unencrypted CacheEntry', () async {
