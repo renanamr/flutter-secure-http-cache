@@ -16,6 +16,8 @@ public class FlutterSecureHttpCachePlugin: NSObject, FlutterPlugin {
     switch call.method {
     case "getPlatformVersion":
       result("iOS " + UIDevice.current.systemVersion)
+    case "isDeviceCompromised":
+      result(JailbreakDetector.isJailbroken())
     case "generateKey", "rotateKey":
       do {
         try KeychainHelper.saveKey(alias: alias)
@@ -49,6 +51,38 @@ public class FlutterSecureHttpCachePlugin: NSObject, FlutterPlugin {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+}
+
+class JailbreakDetector {
+  static func isJailbroken() -> Bool {
+    #if targetEnvironment(simulator)
+    return false
+    #else
+    let paths = [
+      "/Applications/Cydia.app",
+      "/Library/MobileSubstrate/MobileSubstrate.dylib",
+      "/bin/bash",
+      "/usr/sbin/sshd",
+      "/etc/apt",
+      "/private/var/lib/apt",
+      "/Applications/Sileo.app"
+    ]
+    for path in paths {
+      if FileManager.default.fileExists(atPath: path) {
+        return true
+      }
+    }
+
+    let testString = "JailbreakTest"
+    do {
+      try testString.write(toFile: "/private/jailbreak_test.txt", atomically: true, encoding: .utf8)
+      try FileManager.default.removeItem(atPath: "/private/jailbreak_test.txt")
+      return true
+    } catch {
+      return false
+    }
+    #endif
   }
 }
 
