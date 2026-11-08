@@ -92,7 +92,7 @@ class FakeCacheRepository implements CacheRepository {
   }
 
   @override
-  Future<void> clearExpired() async {}
+  Future<int> clearExpired() async => 0;
 
   @override
   Future<List<CacheEntry>> readAll() async => store.values.toList();
@@ -264,6 +264,36 @@ void main() {
         ),
         throwsA(anything),
       );
+    });
+
+    test('validateAll checks entries and returns SweepReport', () async {
+      // Add valid entry
+      fakeCacheRepo.store['valid_key'] = CacheEntry(
+        cacheKey: 'valid_key',
+        cipherText: [1, 2, 3],
+        createdAt: DateTime.now(),
+        ttlSeconds: 300,
+        maxStorageSeconds: 600,
+        schemaVersion: 1,
+      );
+
+      // Add expired entry
+      fakeCacheRepo.store['expired_key'] = CacheEntry(
+        cacheKey: 'expired_key',
+        cipherText: [4, 5, 6],
+        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+        ttlSeconds: 60,
+        maxStorageSeconds: 600,
+        schemaVersion: 1,
+      );
+
+      final report = await orchestrator.validateAll();
+
+      expect(report.checked, 2);
+      expect(report.expiredRemoved, 1);
+      expect(report.corruptedRemoved, 0);
+      expect(fakeCacheRepo.store.containsKey('expired_key'), isFalse);
+      expect(fakeCacheRepo.store.containsKey('valid_key'), isTrue);
     });
 
     test('deleteAllCache clears all entries in repository', () async {

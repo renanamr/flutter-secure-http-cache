@@ -20,7 +20,7 @@ abstract interface class CacheOrchestrator {
     Options? options,
   });
   Future<SweepReport> validateAll();
-  Future<void> invalidate(String endpoint);
+  Future<void> invalidate(String cacheKey);
   Future<void> deleteAllCache();
   Future<CacheResult> getCache({
     required String endpoint,
@@ -90,11 +90,29 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   }
 
   @override
-  Future<SweepReport> validateAll() => throw UnimplementedError();
+  Future<SweepReport> validateAll() async {
+    final expiredRemoved = await cacheRepository.clearExpired();
+
+    final allEntries = await cacheRepository.readAll();
+    final totalChecked = allEntries.length + expiredRemoved;
+    int corruptedRemoved = 0;
+
+    for (final entry in allEntries) {
+      if (await integrityAndExpirationValidator.isCorrupted(entry)) {
+        await invalidate(entry.cacheKey);
+        corruptedRemoved++;
+      }
+    }
+
+    return SweepReport(
+      checked: totalChecked,
+      expiredRemoved: expiredRemoved,
+      corruptedRemoved: corruptedRemoved,
+    );
+  }
 
   @override
-  Future<void> invalidate(String endpoint) async {
-    final cacheKey = await cryptographyEngine.encryptEndpoint(endpoint: endpoint);
+  Future<void> invalidate(String cacheKey) async {
     await cacheRepository.delete(cacheKey);
   }
 
@@ -117,16 +135,16 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
       throw Exception('Cache miss: No cached entry found for endpoint: $endpoint');
     }
 
-    if(await integrityAndExpirationValidator.isExpired(entry: entry)){
-      await invalidate(endpoint);
+    if (await integrityAndExpirationValidator.isExpired(entry: entry)) {
+      await invalidate(cacheKey);
       throw Exception('Cache invalid (expired) for endpoint: $endpoint');
     }
-    
-    if(await integrityAndExpirationValidator.isCorrupted(entry)){
-      await invalidate(endpoint);
+
+    if (await integrityAndExpirationValidator.isCorrupted(entry)) {
+      await invalidate(cacheKey);
       throw Exception('Cache invalid (corrupted) for endpoint: $endpoint');
     }
-    
+
     List<int> rawBytes;
     if (entry.keyAlias != null) {
       final encryptedPayload = EncryptedPayload(
