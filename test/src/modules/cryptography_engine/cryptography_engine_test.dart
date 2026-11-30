@@ -13,23 +13,12 @@ class FakeKeyManager implements KeyManager {
   Future<SecretKeyRef?> getKey(String alias) async => SecretKeyRef(alias: alias);
 
   @override
-  Future<void> rotateKey(String alias) async {}
-
-  @override
-  Future<void> deleteKey(String alias) async {}
-
-  @override
   Future<void> saveCredential({required String alias, required String value}) async {
     _credentials[alias] = value;
   }
 
   @override
   Future<String?> getCredential(String alias) async => _credentials[alias];
-
-  @override
-  Future<void> deleteCredential(String alias) async {
-    _credentials.remove(alias);
-  }
 }
 
 void main() {
@@ -49,11 +38,15 @@ void main() {
       final plainText = [65, 66, 67, 68, 69, 70];
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_cache_key';
 
       final payload = await cryptoEngine.encrypt(
         plainText: plainText,
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       expect(payload.cipherText, isNotEmpty);
@@ -66,20 +59,26 @@ void main() {
         payload: payload,
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       expect(decrypted, equals(plainText));
     });
 
-    test('decrypt throws when AAD parameters (createdAt) differ', () async {
+    test('decrypt throws when AAD parameters (createdAt, maxStorage, cacheKey) differ', () async {
       final plainText = [1, 2, 3, 4, 5];
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_cache_key';
 
       final payload = await cryptoEngine.encrypt(
         plainText: plainText,
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       final differentTime = now.add(const Duration(seconds: 10));
@@ -89,6 +88,19 @@ void main() {
           payload: payload,
           createdAt: differentTime,
           ttlSeconds: ttl,
+          maxStorageSeconds: maxStorage,
+          cacheKey: cacheKey,
+        ),
+        throwsA(anything),
+      );
+
+      expect(
+        () async => await cryptoEngine.decrypt(
+          payload: payload,
+          createdAt: now,
+          ttlSeconds: ttl,
+          maxStorageSeconds: maxStorage,
+          cacheKey: 'different_key',
         ),
         throwsA(anything),
       );

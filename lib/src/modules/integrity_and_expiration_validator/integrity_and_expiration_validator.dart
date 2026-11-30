@@ -45,6 +45,8 @@ class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValid
           payload: payload,
           createdAt: entry.createdAt,
           ttlSeconds: entry.ttlSeconds,
+          maxStorageSeconds: entry.maxStorageSeconds,
+          cacheKey: entry.cacheKey,
         );
         return false;
       } catch (_) {

@@ -23,23 +23,12 @@ class FakeKeyManager implements KeyManager {
   Future<SecretKeyRef?> getKey(String alias) async => SecretKeyRef(alias: alias);
 
   @override
-  Future<void> rotateKey(String alias) async {}
-
-  @override
-  Future<void> deleteKey(String alias) async {}
-
-  @override
   Future<void> saveCredential({required String alias, required String value}) async {
     _credentials[alias] = value;
   }
 
   @override
   Future<String?> getCredential(String alias) async => _credentials[alias];
-
-  @override
-  Future<void> deleteCredential(String alias) async {
-    _credentials.remove(alias);
-  }
 }
 
 class FakeHttpClient implements HttpClient {

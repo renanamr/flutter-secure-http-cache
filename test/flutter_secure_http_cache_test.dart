@@ -9,7 +9,7 @@ import 'package:flutter_secure_http_cache/src/modules/key_management_module/mode
 import 'package:flutter_secure_http_cache/src/modules/root_integrity_validator/root_integrity_validator.dart';
 import 'package:flutter_secure_http_cache/src/modules/cache_policy_engine/models/cache_policy.dart';
 import 'package:flutter_secure_http_cache/src/modules/cache_orchestrator/models/cache_result.dart';
-import 'package:flutter_secure_http_cache/src/modules/cache_orchestrator/models/sweep_report.dart';
+import 'package:flutter_secure_http_cache/src/modules/cache_facade/models/sweep_report.dart';
 
 class FakeCacheOrchestrator implements CacheOrchestrator {
   RequestResult? mockResolveResult;
@@ -153,12 +153,6 @@ class FakeKeyManager implements KeyManager {
       SecretKeyRef(alias: alias);
 
   @override
-  Future<void> rotateKey(String alias) async {}
-
-  @override
-  Future<void> deleteKey(String alias) async {}
-
-  @override
   Future<void> saveCredential({
     required String alias,
     required String value,
@@ -168,11 +162,6 @@ class FakeKeyManager implements KeyManager {
 
   @override
   Future<String?> getCredential(String alias) async => _store[alias];
-
-  @override
-  Future<void> deleteCredential(String alias) async {
-    _store.remove(alias);
-  }
 }
 
 class FakeRootIntegrityValidator implements RootIntegrityValidator {

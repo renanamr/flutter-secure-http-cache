@@ -10,12 +10,16 @@ abstract interface class CryptographyEngine {
     required List<int> plainText,
     required DateTime createdAt,
     required int ttlSeconds,
+    required int maxStorageSeconds,
+    required String cacheKey,
   });
 
   Future<List<int>> decrypt({
     required EncryptedPayload payload,
     required DateTime createdAt,
     required int ttlSeconds,
+    required int maxStorageSeconds,
+    required String cacheKey,
   });
 
   Future<String> encryptEndpoint({
@@ -50,8 +54,11 @@ class CryptographyEngineImpl implements CryptographyEngine {
   List<int> _buildAad({
     required DateTime createdAt,
     required int ttlSeconds,
+    required int maxStorageSeconds,
+    required String cacheKey,
   }) {
-    final aadString = '${createdAt.millisecondsSinceEpoch}:$ttlSeconds';
+    final aadString = '${createdAt.millisecondsSinceEpoch}:$ttlSeconds:'
+        '$maxStorageSeconds:$cacheKey';
     return utf8.encode(aadString);
   }
 
@@ -74,6 +81,8 @@ class CryptographyEngineImpl implements CryptographyEngine {
     required List<int> plainText,
     required DateTime createdAt,
     required int ttlSeconds,
+    required int maxStorageSeconds,
+    required String cacheKey,
   }) async {
     final keyAlias = _generateRandomKeyAlias();
     final nonce = await generateNonce();
@@ -81,6 +90,8 @@ class CryptographyEngineImpl implements CryptographyEngine {
     final aad = _buildAad(
       createdAt: createdAt,
       ttlSeconds: ttlSeconds,
+      maxStorageSeconds: maxStorageSeconds,
+      cacheKey: cacheKey,
     );
 
     final secretBox = await _aesGcm.encrypt(
@@ -104,12 +115,16 @@ class CryptographyEngineImpl implements CryptographyEngine {
     required EncryptedPayload payload,
     required DateTime createdAt,
     required int ttlSeconds,
+    required int maxStorageSeconds,
+    required String cacheKey,
   }) async {
     final keyAlias = payload.keyAlias;
     final secretKey = await _getOrCreateSecretKey(keyAlias);
     final aad = _buildAad(
       createdAt: createdAt,
       ttlSeconds: ttlSeconds,
+      maxStorageSeconds: maxStorageSeconds,
+      cacheKey: cacheKey,
     );
 
     final secretBox = SecretBox(

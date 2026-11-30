@@ -165,6 +165,8 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
         payload: encryptedPayload,
         createdAt: entry.createdAt,
         ttlSeconds: entry.ttlSeconds,
+        maxStorageSeconds: entry.maxStorageSeconds,
+        cacheKey: cacheKey,
       );
     } else {
       rawBytes = entry.cipherText;
@@ -206,6 +208,8 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
         plainText: cacheableData.rawBytes,
         createdAt: now,
         ttlSeconds: policy.ttl.inSeconds,
+        maxStorageSeconds: policy.maxStorage.inSeconds,
+        cacheKey: cacheKey,
       );
 
       entry = CacheEntry(

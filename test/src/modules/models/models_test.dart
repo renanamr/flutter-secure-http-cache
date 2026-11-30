@@ -9,7 +9,7 @@ import 'package:flutter_secure_http_cache/src/modules/http_client_module/models/
 import 'package:flutter_secure_http_cache/src/modules/http_client_module/models/pin_config.dart';
 import 'package:flutter_secure_http_cache/src/modules/key_management_module/models/secret_key_ref.dart';
 import 'package:flutter_secure_http_cache/src/modules/cache_orchestrator/models/cache_result.dart';
-import 'package:flutter_secure_http_cache/src/modules/cache_orchestrator/models/sweep_report.dart';
+import 'package:flutter_secure_http_cache/src/modules/cache_facade/models/sweep_report.dart';
 
 void main() {
   group('Models Serialization & Initialization Tests', () {

@@ -66,14 +66,6 @@ void main() {
       final cred = await manager.getCredential('auth');
       expect(cred, 'secret_credential_value');
     });
-
-    test('deleteKey and deleteCredential invoke correct channels', () async {
-      await manager.deleteKey('my_key');
-      expect(methodCalls.last.method, 'deleteKey');
-
-      await manager.deleteCredential('auth');
-      expect(methodCalls.last.method, 'deleteCredential');
-    });
   });
 
   group('IosKeychainManager MethodChannel Tests', () {

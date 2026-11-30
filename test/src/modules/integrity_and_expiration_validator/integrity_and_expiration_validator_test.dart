@@ -15,23 +15,12 @@ class FakeKeyManager implements KeyManager {
   Future<SecretKeyRef?> getKey(String alias) async => SecretKeyRef(alias: alias);
 
   @override
-  Future<void> rotateKey(String alias) async {}
-
-  @override
-  Future<void> deleteKey(String alias) async {}
-
-  @override
   Future<void> saveCredential({required String alias, required String value}) async {
     _credentials[alias] = value;
   }
 
   @override
   Future<String?> getCredential(String alias) async => _credentials[alias];
-
-  @override
-  Future<void> deleteCredential(String alias) async {
-    _credentials.remove(alias);
-  }
 }
 
 void main() {
@@ -131,21 +120,25 @@ void main() {
     test('isCorrupted returns false for valid encrypted CacheEntry', () async {
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_key';
       final encryptedPayload = await cryptoEngine.encrypt(
         plainText: [72, 101, 108, 108, 111],
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       final entry = CacheEntry(
-        cacheKey: 'test_key',
+        cacheKey: cacheKey,
         cipherText: encryptedPayload.cipherText,
         encryptNonce: encryptedPayload.encryptNonce,
         authTag: encryptedPayload.authTag,
         keyAlias: encryptedPayload.keyAlias,
         createdAt: now,
         ttlSeconds: ttl,
-        maxStorageSeconds: 600,
+        maxStorageSeconds: maxStorage,
         schemaVersion: 1,
       );
 
@@ -156,10 +149,14 @@ void main() {
     test('isCorrupted returns true when encrypted payload cipherText is tampered', () async {
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_key';
       final encryptedPayload = await cryptoEngine.encrypt(
         plainText: [72, 101, 108, 108, 111],
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       final tamperedBytes = List<int>.from(encryptedPayload.cipherText);
@@ -168,14 +165,14 @@ void main() {
       }
 
       final entry = CacheEntry(
-        cacheKey: 'test_key',
+        cacheKey: cacheKey,
         cipherText: tamperedBytes,
         encryptNonce: encryptedPayload.encryptNonce,
         authTag: encryptedPayload.authTag,
         keyAlias: encryptedPayload.keyAlias,
         createdAt: now,
         ttlSeconds: ttl,
-        maxStorageSeconds: 600,
+        maxStorageSeconds: maxStorage,
         schemaVersion: 1,
       );
 
@@ -186,10 +183,14 @@ void main() {
     test('isCorrupted returns true when authTag is tampered', () async {
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_key';
       final encryptedPayload = await cryptoEngine.encrypt(
         plainText: [72, 101, 108, 108, 111],
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       final tamperedTag = List<int>.from(encryptedPayload.authTag);
@@ -198,14 +199,14 @@ void main() {
       }
 
       final entry = CacheEntry(
-        cacheKey: 'test_key',
+        cacheKey: cacheKey,
         cipherText: encryptedPayload.cipherText,
         encryptNonce: encryptedPayload.encryptNonce,
         authTag: tamperedTag,
         keyAlias: encryptedPayload.keyAlias,
         createdAt: now,
         ttlSeconds: ttl,
-        maxStorageSeconds: 600,
+        maxStorageSeconds: maxStorage,
         schemaVersion: 1,
       );
 
@@ -216,10 +217,14 @@ void main() {
     test('isCorrupted returns true when encryptNonce is tampered', () async {
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_key';
       final encryptedPayload = await cryptoEngine.encrypt(
         plainText: [72, 101, 108, 108, 111],
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       final tamperedNonce = List<int>.from(encryptedPayload.encryptNonce);
@@ -228,14 +233,14 @@ void main() {
       }
 
       final entry = CacheEntry(
-        cacheKey: 'test_key',
+        cacheKey: cacheKey,
         cipherText: encryptedPayload.cipherText,
         encryptNonce: tamperedNonce,
         authTag: encryptedPayload.authTag,
         keyAlias: encryptedPayload.keyAlias,
         createdAt: now,
         ttlSeconds: ttl,
-        maxStorageSeconds: 600,
+        maxStorageSeconds: maxStorage,
         schemaVersion: 1,
       );
 
@@ -246,21 +251,25 @@ void main() {
     test('isCorrupted returns true when keyAlias is missing from KeyManager', () async {
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_key';
       final encryptedPayload = await cryptoEngine.encrypt(
         plainText: [72, 101, 108, 108, 111],
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       final entry = CacheEntry(
-        cacheKey: 'test_key',
+        cacheKey: cacheKey,
         cipherText: encryptedPayload.cipherText,
         encryptNonce: encryptedPayload.encryptNonce,
         authTag: encryptedPayload.authTag,
         keyAlias: 'non_existent_key_alias',
         createdAt: now,
         ttlSeconds: ttl,
-        maxStorageSeconds: 600,
+        maxStorageSeconds: maxStorage,
         schemaVersion: 1,
       );
 
@@ -271,21 +280,25 @@ void main() {
     test('isCorrupted returns true when createdAt (AAD) is modified', () async {
       final now = DateTime.now();
       const ttl = 300;
+      const maxStorage = 600;
+      const cacheKey = 'test_key';
       final encryptedPayload = await cryptoEngine.encrypt(
         plainText: [72, 101, 108, 108, 111],
         createdAt: now,
         ttlSeconds: ttl,
+        maxStorageSeconds: maxStorage,
+        cacheKey: cacheKey,
       );
 
       final entry = CacheEntry(
-        cacheKey: 'test_key',
+        cacheKey: cacheKey,
         cipherText: encryptedPayload.cipherText,
         encryptNonce: encryptedPayload.encryptNonce,
         authTag: encryptedPayload.authTag,
         keyAlias: encryptedPayload.keyAlias,
         createdAt: now.subtract(const Duration(seconds: 10)),
         ttlSeconds: ttl,
-        maxStorageSeconds: 600,
+        maxStorageSeconds: maxStorage,
         schemaVersion: 1,
       );
 
