@@ -39,25 +39,34 @@ class CachePolicyEngineImpl implements CachePolicyEngine {
 
     if (policyStrategy == CachePolicyStrategy.httpHeadersFirst ||
         policyStrategy == CachePolicyStrategy.httpHeadersOnly) {
+      String? cacheControl;
       if (responseHeaders != null) {
-        final cacheControl = responseHeaders['cache-control'] ?? responseHeaders['Cache-Control'];
-        if (cacheControl != null) {
-          final directives = cacheControl.toLowerCase().split(',').map((s) => s.trim()).toList();
-
-          if ((directives.contains('no-store') || directives.contains('no-cache'))
-              && policyStrategy == CachePolicyStrategy.httpHeadersOnly) {
-            saveCache = false;
+        for (final entry in responseHeaders.entries) {
+          if (entry.key.toLowerCase() == 'cache-control') {
+            cacheControl = entry.value;
+            break;
           }
+        }
+      }
 
-          for (final directive in directives) {
-            if (directive.startsWith('max-age=')) {
-              final secondsStr = directive.substring('max-age='.length);
-              final seconds = int.tryParse(secondsStr);
-              if (seconds != null) {
-                if (cacheOptions?.ttlOverride == null) {
-                  ttl = Duration(seconds: seconds);
-                }
-              }
+      if (policyStrategy == CachePolicyStrategy.httpHeadersOnly && cacheControl == null) {
+        saveCache = false;
+      }
+
+      if (cacheControl != null) {
+        final directives = cacheControl.toLowerCase().split(',').map((s) => s.trim()).toList();
+
+        if ((directives.contains('no-store') || directives.contains('no-cache'))
+            && policyStrategy == CachePolicyStrategy.httpHeadersOnly) {
+          saveCache = false;
+        }
+
+        for (final directive in directives) {
+          if (directive.startsWith('max-age=')) {
+            final secondsStr = directive.substring('max-age='.length);
+            final seconds = int.tryParse(secondsStr);
+            if (seconds != null) {
+              ttl = Duration(seconds: seconds);
             }
           }
         }

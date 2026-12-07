@@ -84,6 +84,9 @@ class CryptographyEngineImpl implements CryptographyEngine {
     required int maxStorageSeconds,
     required String cacheKey,
   }) async {
+    if (cacheKey.isEmpty) {
+      throw ArgumentError('Cache key cannot be empty');
+    }
     final keyAlias = _generateRandomKeyAlias();
     final nonce = await generateNonce();
     final secretKey = await _getOrCreateSecretKey(keyAlias);
@@ -145,7 +148,20 @@ class CryptographyEngineImpl implements CryptographyEngine {
     required String endpoint,
     Map<String, dynamic>? queryParams,
   }) async {
-    final normalizedEndpoint = endpoint.trim().replaceAll(RegExp(r'/+$'), '');
+    final trimmed = endpoint.trim();
+    if (trimmed.isEmpty) {
+      throw FormatException('Endpoint cannot be empty');
+    }
+    final uri = Uri.parse(trimmed);
+    if (!uri.hasScheme ||
+        uri.scheme.toLowerCase() != 'https' ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty) {
+      throw FormatException('Invalid or insecure endpoint URL: $endpoint');
+    }
+
+    final cleanedUri = uri.removeFragment();
+    final normalizedEndpoint = cleanedUri.toString().replaceAll(RegExp(r'/+$'), '');
     String inputToHash = normalizedEndpoint;
 
     if (queryParams != null && queryParams.isNotEmpty) {

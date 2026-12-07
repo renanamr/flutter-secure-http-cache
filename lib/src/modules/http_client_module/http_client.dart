@@ -140,8 +140,15 @@ class HttpClientImpl implements HttpClient {
   }
 
   Uri _buildUri(String endpoint, Map<String, dynamic>? queryParams) {
-    final uri = Uri.parse(endpoint);
-    if (!uri.hasScheme || uri.scheme != 'https') {
+    final trimmed = endpoint.trim();
+    if (trimmed.isEmpty) {
+      throw FormatException('Endpoint cannot be empty');
+    }
+    final uri = Uri.parse(trimmed);
+    if (!uri.hasScheme ||
+        uri.scheme.toLowerCase() != 'https' ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty) {
       throw FormatException('Invalid or insecure endpoint URL: $endpoint');
     }
 
@@ -164,6 +171,12 @@ class HttpClientImpl implements HttpClient {
 
     if (options?.headers != null) {
       options!.headers!.forEach((key, value) {
+        if (key.contains('\r') ||
+            key.contains('\n') ||
+            value.toString().contains('\r') ||
+            value.toString().contains('\n')) {
+          throw ArgumentError('Header injection detected');
+        }
         if (key.isNotEmpty && value != null) {
           headers[key] = value.toString();
         }
@@ -193,6 +206,12 @@ class HttpClientImpl implements HttpClient {
   }
 
   Duration _getTimeout(Options? options) {
+    if (options?.receiveTimeout != null && options!.receiveTimeout! < 0) {
+      throw ArgumentError('Receive timeout cannot be negative');
+    }
+    if (options?.sendTimeout != null && options!.sendTimeout! < 0) {
+      throw ArgumentError('Send timeout cannot be negative');
+    }
     int timeoutSeconds = 30;
     if (options?.receiveTimeout != null) {
       timeoutSeconds = (options!.receiveTimeout!) ~/ 1000;

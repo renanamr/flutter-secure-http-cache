@@ -113,6 +113,9 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
 
   @override
   Future<void> invalidate(String cacheKey) async {
+    if (cacheKey.isEmpty) {
+      throw ArgumentError('Cache key cannot be empty');
+    }
     await cacheRepository.delete(cacheKey);
   }
 
@@ -179,9 +182,14 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
       ),
     );
 
+    final strategy = options?.cache.strategy;
+    final origin = strategy == CacheStrategy.networkFirstFallbackCache
+        ? CacheOrigin.cacheFallback
+        : CacheOrigin.cacheLocal;
+
     return CacheResult(
       json: body,
-      origin: CacheOrigin.cacheLocal,
+      origin: origin,
     );
   }
 
@@ -192,6 +200,7 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
     required HttpResponse httpResponse,
     required CachePolicy policy,
   }) async {
+    if (!policy.saveCache) return;
     final cacheKey = await cryptographyEngine.encryptEndpoint(
       endpoint: endpoint,
       queryParams: queryParams,
@@ -347,12 +356,16 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
     );
 
     if (policy.saveCache) {
-      await saveCache(
-        endpoint: endpoint,
-        queryParams: queryParams,
-        httpResponse: httpResponse,
-        policy: policy,
-      );
+      try {
+        await saveCache(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          httpResponse: httpResponse,
+          policy: policy,
+        );
+      } catch (_) {
+        // Repository save failure does not prevent delivering network response (DP-08)
+      }
     }
 
     return RequestResult(

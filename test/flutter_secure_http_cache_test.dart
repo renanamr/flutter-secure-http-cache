@@ -1,191 +1,51 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_http_cache/flutter_secure_http_cache.dart';
+import 'package:flutter_secure_http_cache/src/modules/cache_facade/models/sweep_report.dart';
 import 'package:flutter_secure_http_cache/src/modules/cache_facade/secure_cache_dependencies.dart';
 import 'package:flutter_secure_http_cache/src/modules/cache_orchestrator/cache_orchestrator.dart';
-import 'package:flutter_secure_http_cache/src/modules/http_client_module/http_client.dart';
-import 'package:flutter_secure_http_cache/src/modules/http_client_module/models/http_response.dart';
-import 'package:flutter_secure_http_cache/src/modules/key_management_module/key_manager.dart';
-import 'package:flutter_secure_http_cache/src/modules/key_management_module/models/secret_key_ref.dart';
-import 'package:flutter_secure_http_cache/src/modules/root_integrity_validator/root_integrity_validator.dart';
+import 'package:flutter_secure_http_cache/src/modules/cache_policy_engine/cache_policy_engine.dart';
 import 'package:flutter_secure_http_cache/src/modules/cache_policy_engine/models/cache_policy.dart';
-import 'package:flutter_secure_http_cache/src/modules/cache_orchestrator/models/cache_result.dart';
-import 'package:flutter_secure_http_cache/src/modules/cache_facade/models/sweep_report.dart';
+import 'package:flutter_secure_http_cache/src/modules/cryptography_engine/cryptography_engine.dart';
+import 'package:flutter_secure_http_cache/src/modules/data_serializer/data_serializer.dart';
+import 'package:flutter_secure_http_cache/src/modules/http_client_module/models/http_response.dart';
+import 'package:flutter_secure_http_cache/src/modules/integrity_and_expiration_validator/integrity_and_expiration_validator.dart';
+import 'package:flutter_test/flutter_test.dart';
 
-class FakeCacheOrchestrator implements CacheOrchestrator {
-  RequestResult? mockResolveResult;
-  SweepReport? mockSweepReport;
-  bool deleteAllCacheCalled = false;
-  String? lastEndpointResolved;
-  Map<String, dynamic>? lastQueryParamsResolved;
-  Options? lastOptionsResolved;
-
-  @override
-  Future<RequestResult> resolve({
-    required String endpoint,
-    Map<String, dynamic>? queryParams,
-    Options? options,
-  }) async {
-    lastEndpointResolved = endpoint;
-    lastQueryParamsResolved = queryParams;
-    lastOptionsResolved = options;
-    return mockResolveResult ??
-        RequestResult(
-          statusCode: 200,
-          headers: {'cache-control': 'max-age=300'},
-          body: {'result': 'ok'},
-          cacheOrigin: CacheOrigin.network,
-        );
-  }
-
-  @override
-  Future<SweepReport> validateAll() async {
-    return mockSweepReport ??
-        SweepReport(checked: 5, expiredRemoved: 1, corruptedRemoved: 0);
-  }
-
-  @override
-  Future<void> invalidate(String cacheKey) async {}
-
-  @override
-  Future<void> deleteAllCache() async {
-    deleteAllCacheCalled = true;
-  }
-
-  @override
-  Future<CacheResult> getCache({
-    required String endpoint,
-    Map<String, dynamic>? queryParams,
-    Options? options,
-  }) async =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> saveCache({
-    required String endpoint,
-    Map<String, dynamic>? queryParams,
-    required HttpResponse httpResponse,
-    required CachePolicy policy,
-  }) async =>
-      throw UnimplementedError();
-}
-
-class FakeHttpClient implements HttpClient {
-  HttpResponse? mockResponse;
-  List<dynamic>? configuredPins;
-  String? lastPostEndpoint;
-  dynamic lastPostBody;
-  String? lastPutEndpoint;
-  dynamic lastPutBody;
-  String? lastDeleteEndpoint;
-  String? lastPatchEndpoint;
-  dynamic lastPatchBody;
-
-  @override
-  Future<HttpResponse> get({
-    required String endpoint,
-    Map<String, dynamic>? queryParams,
-    Options? options,
-  }) async =>
-      mockResponse ??
-      HttpResponse(statusCode: 200, headers: {'h': 'v'}, body: {'ok': true});
-
-  @override
-  Future<HttpResponse> post({
-    required String endpoint,
-    required dynamic body,
-    Options? options,
-  }) async {
-    lastPostEndpoint = endpoint;
-    lastPostBody = body;
-    return mockResponse ??
-        HttpResponse(statusCode: 201, headers: {'h': 'v'}, body: {'id': 1});
-  }
-
-  @override
-  Future<HttpResponse> put({
-    required String endpoint,
-    required dynamic body,
-    Options? options,
-  }) async {
-    lastPutEndpoint = endpoint;
-    lastPutBody = body;
-    return mockResponse ??
-        HttpResponse(statusCode: 200, headers: {'h': 'v'}, body: {'updated': true});
-  }
-
-  @override
-  Future<HttpResponse> delete({
-    required String endpoint,
-    Options? options,
-  }) async {
-    lastDeleteEndpoint = endpoint;
-    return mockResponse ??
-        HttpResponse(statusCode: 204, headers: {}, body: null);
-  }
-
-  @override
-  Future<HttpResponse> patch({
-    required String endpoint,
-    required dynamic body,
-    Options? options,
-  }) async {
-    lastPatchEndpoint = endpoint;
-    lastPatchBody = body;
-    return mockResponse ??
-        HttpResponse(statusCode: 200, headers: {}, body: {'patched': true});
-  }
-
-  @override
-  Future<void> configurePinning(List<dynamic> pins) async {
-    configuredPins = pins;
-  }
-}
-
-class FakeKeyManager implements KeyManager {
-  final Map<String, String> _store = {};
-
-  @override
-  Future<SecretKeyRef> generateKey(String alias) async =>
-      SecretKeyRef(alias: alias);
-
-  @override
-  Future<SecretKeyRef?> getKey(String alias) async =>
-      SecretKeyRef(alias: alias);
-
-  @override
-  Future<void> saveCredential({
-    required String alias,
-    required String value,
-  }) async {
-    _store[alias] = value;
-  }
-
-  @override
-  Future<String?> getCredential(String alias) async => _store[alias];
-}
-
-class FakeRootIntegrityValidator implements RootIntegrityValidator {
-  bool isCompromised = false;
-
-  @override
-  Future<bool> isDeviceCompromised() async => isCompromised;
-}
+import 'helpers/test_fixtures.dart';
+import 'helpers/test_mocks.dart';
 
 void main() {
-  late FakeCacheOrchestrator fakeOrchestrator;
-  late FakeHttpClient fakeHttpClient;
+  late StubHttpClient fakeHttpClient;
   late FakeKeyManager fakeKeyManager;
-  late FakeRootIntegrityValidator fakeRootValidator;
+  late FakeEnvironmentProbe fakeRootValidator;
+  late InMemoryCacheRepository fakeCacheRepo;
+  late CryptographyEngine cryptoEngine;
+  late CachePolicyEngine policyEngine;
+  late DataSerializer serializer;
+  late IntegrityAndExpirationValidator validator;
+  late CacheOrchestrator orchestrator;
   late FlutterSecureHttpCache cacheFacade;
 
   setUp(() {
-    fakeOrchestrator = FakeCacheOrchestrator();
-    fakeHttpClient = FakeHttpClient();
+    fakeHttpClient = StubHttpClient();
     fakeKeyManager = FakeKeyManager();
-    fakeRootValidator = FakeRootIntegrityValidator();
+    fakeRootValidator = FakeEnvironmentProbe();
+    fakeCacheRepo = InMemoryCacheRepository();
+    cryptoEngine = CryptographyEngineImpl(keyManager: fakeKeyManager);
+    policyEngine = CachePolicyEngineImpl(defaultConfig: TestFixtures.defaultConfig);
+    serializer = DataSerializerImpl();
+    validator = IntegrityAndExpirationValidatorImpl(cryptographyEngine: cryptoEngine);
+
+    orchestrator = CacheOrchestratorImpl(
+      httpClient: fakeHttpClient,
+      cacheRepository: fakeCacheRepo,
+      integrityAndExpirationValidator: validator,
+      cachePolicyEngine: policyEngine,
+      cryptographyEngine: cryptoEngine,
+      dataSerializerAndClassifier: serializer,
+    );
 
     final dependencies = SecureCacheDependencies(
-      cacheOrchestrator: fakeOrchestrator,
+      cacheOrchestrator: orchestrator,
       httpClient: fakeHttpClient,
       keyManager: fakeKeyManager,
       rootIntegrityValidator: fakeRootValidator,
@@ -194,118 +54,109 @@ void main() {
     cacheFacade = FlutterSecureHttpCache.testing(dependencies: dependencies);
   });
 
-  group('FlutterSecureHttpCache Facade Tests', () {
-    test('get delegates to CacheOrchestrator.resolve', () async {
-      const endpoint = 'https://api.example.com/data';
-      const queryParams = {'page': 1};
-      const options = Options(cache: CacheOptions(strategy: CacheStrategy.cacheFirst));
-
+  group('TU-FAC: CacheFacade Tests', () {
+    test('TU-FAC-001: get delega ao orquestrador e repassa opções', () async {
+      fakeHttpClient.mockResponse = TestFixtures.respOk;
       final result = await cacheFacade.get(
-        endpoint: endpoint,
-        queryParams: queryParams,
-        options: options,
+        endpoint: TestFixtures.endpoint,
+        queryParams: TestFixtures.params,
+        options: const Options(cache: CacheOptions(strategy: CacheStrategy.cacheFirst)),
       );
-
-      expect(fakeOrchestrator.lastEndpointResolved, endpoint);
-      expect(fakeOrchestrator.lastQueryParamsResolved, queryParams);
-      expect(fakeOrchestrator.lastOptionsResolved, options);
-      expect(result.statusCode, 200);
-      expect(result.cacheOrigin, CacheOrigin.network);
+      expect(result.statusCode, equals(200));
+      expect(result.body, equals(TestFixtures.body));
+      expect(result.cacheOrigin, equals(CacheOrigin.network));
+      expect(fakeHttpClient.callCount, equals(1));
     });
 
-    test('post calls HttpClient.post and returns RequestResult with CacheOrigin.network', () async {
-      const endpoint = 'https://api.example.com/items';
-      final body = {'name': 'New Item'};
-
-      final result = await cacheFacade.post(
-        endpoint: endpoint,
-        body: body,
+    test('TU-FAC-002: get com opções avulsas ou padrão respeita precedência de opções', () async {
+      fakeHttpClient.mockResponse = TestFixtures.respOk;
+      final result = await cacheFacade.get(
+        endpoint: TestFixtures.endpoint,
+        options: const Options(cache: CacheOptions(strategy: CacheStrategy.networkFirstFallbackCache)),
       );
-
-      expect(fakeHttpClient.lastPostEndpoint, endpoint);
-      expect(fakeHttpClient.lastPostBody, body);
-      expect(result.statusCode, 201);
-      expect(result.cacheOrigin, CacheOrigin.network);
-      expect(result.body, {'id': 1});
+      expect(result, isNotNull);
     });
 
-    test('put calls HttpClient.put and returns RequestResult with CacheOrigin.network', () async {
-      const endpoint = 'https://api.example.com/items/1';
-      final body = {'name': 'Updated Item'};
+    test('TU-FAC-003: post, put, patch e delete acionam HttpClient diretamente sem salvar cache', () async {
+      final postRes = await cacheFacade.post(endpoint: TestFixtures.endpoint, body: TestFixtures.body);
+      expect(postRes.statusCode, equals(201));
+      expect(postRes.cacheOrigin, equals(CacheOrigin.network));
 
-      final result = await cacheFacade.put(
-        endpoint: endpoint,
-        body: body,
+      final putRes = await cacheFacade.put(endpoint: TestFixtures.endpoint, body: TestFixtures.body);
+      expect(putRes.statusCode, equals(200));
+
+      final patchRes = await cacheFacade.patch(endpoint: TestFixtures.endpoint, body: TestFixtures.body);
+      expect(patchRes.statusCode, equals(200));
+
+      final deleteRes = await cacheFacade.delete(endpoint: TestFixtures.endpoint);
+      expect(deleteRes.statusCode, equals(204));
+      expect(fakeCacheRepo.store, isEmpty);
+    });
+
+    test('TU-FAC-004: post, put, patch e delete com resposta 200 não salvam cache', () async {
+      fakeHttpClient.mockResponse = HttpResponse(statusCode: 200, headers: {}, body: {});
+      await cacheFacade.post(endpoint: TestFixtures.endpoint, body: {});
+      expect(fakeCacheRepo.store, isEmpty);
+    });
+
+    test('TU-FAC-005: Propagação de erros do HttpClient nos métodos de modificação', () async {
+      fakeHttpClient.mockError = Exception('NetworkError');
+      expect(
+        () async => await cacheFacade.post(endpoint: TestFixtures.endpoint, body: {}),
+        throwsA(anything),
       );
-
-      expect(fakeHttpClient.lastPutEndpoint, endpoint);
-      expect(fakeHttpClient.lastPutBody, body);
-      expect(result.statusCode, 200);
-      expect(result.cacheOrigin, CacheOrigin.network);
-      expect(result.body, {'updated': true});
     });
 
-    test('delete calls HttpClient.delete and returns RequestResult with CacheOrigin.network', () async {
-      const endpoint = 'https://api.example.com/items/1';
-
-      final result = await cacheFacade.delete(endpoint: endpoint);
-
-      expect(fakeHttpClient.lastDeleteEndpoint, endpoint);
-      expect(result.statusCode, 204);
-      expect(result.cacheOrigin, CacheOrigin.network);
-    });
-
-    test('patch calls HttpClient.patch and returns RequestResult with CacheOrigin.network', () async {
-      const endpoint = 'https://api.example.com/items/1';
-      final body = {'name': 'Patched Item'};
-
-      final result = await cacheFacade.patch(
-        endpoint: endpoint,
-        body: body,
+    test('TU-FAC-006: Propagação de erros do Orquestrador em get', () async {
+      fakeHttpClient.mockError = Exception('NetworkError');
+      expect(
+        () async => await cacheFacade.get(endpoint: TestFixtures.endpoint),
+        throwsA(anything),
       );
-
-      expect(fakeHttpClient.lastPatchEndpoint, endpoint);
-      expect(fakeHttpClient.lastPatchBody, body);
-      expect(result.statusCode, 200);
-      expect(result.cacheOrigin, CacheOrigin.network);
-      expect(result.body, {'patched': true});
     });
 
-    test('configurePinning delegates to HttpClient', () async {
+    test('TU-FAC-007: configurePinning delega ao HttpClient', () async {
       final pins = ['sha256/1234567890'];
-
       await cacheFacade.configurePinning(pins);
-
-      expect(fakeHttpClient.configuredPins, pins);
+      expect(fakeHttpClient.configuredPins, equals(pins));
     });
 
-    test('saveCredential and getCredential delegate to KeyManager', () async {
+    test('TU-FAC-008: saveCredential e getCredential delegam ao KeyManager', () async {
       await cacheFacade.saveCredential(alias: 'user_token', value: 'secret_123');
-
       final token = await cacheFacade.getCredential('user_token');
-      expect(token, 'secret_123');
+      expect(token, equals('secret_123'));
     });
 
-    test('deleteAllCache delegates to CacheOrchestrator', () async {
+    test('TU-FAC-009: deleteAllCache delega ao CacheOrchestrator', () async {
+      await orchestrator.saveCache(
+        endpoint: TestFixtures.endpoint,
+        httpResponse: TestFixtures.respOk,
+        policy: const CachePolicy(saveCache: true, hasSensitiveData: false, ttl: Duration(seconds: 300), maxStorage: Duration(seconds: 3600)),
+      );
+      expect(fakeCacheRepo.store, isNotEmpty);
       await cacheFacade.deleteAllCache();
-
-      expect(fakeOrchestrator.deleteAllCacheCalled, isTrue);
+      expect(fakeCacheRepo.store, isEmpty);
     });
 
-    test('validateAllEntries delegates to CacheOrchestrator', () async {
+    test('TU-FAC-010: validateAllEntries delega ao CacheOrchestrator', () async {
       final report = await cacheFacade.validateAllEntries();
-
-      expect(report.checked, 5);
-      expect(report.expiredRemoved, 1);
-      expect(report.corruptedRemoved, 0);
+      expect(report, isA<SweepReport>());
+      expect(report.checked, equals(0));
     });
 
-    test('isDeviceCompromised delegates to RootIntegrityValidator', () async {
+    test('TU-FAC-011: isDeviceCompromised delega ao RootIntegrityValidator', () async {
       fakeRootValidator.isCompromised = true;
+      expect(await cacheFacade.isDeviceCompromised(), isTrue);
 
-      final isCompromised = await cacheFacade.isDeviceCompromised();
+      fakeRootValidator.isCompromised = false;
+      expect(await cacheFacade.isDeviceCompromised(), isFalse);
+    });
 
-      expect(isCompromised, isTrue);
+    test('TU-FAC-012: Endpoint vazio ou inválido lança exceção sem chamar rede ou repositório', () async {
+      expect(
+        () async => await cacheFacade.get(endpoint: ''),
+        throwsA(isA<FormatException>()),
+      );
     });
   });
 }

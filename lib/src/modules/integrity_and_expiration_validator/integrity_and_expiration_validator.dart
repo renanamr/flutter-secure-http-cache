@@ -15,12 +15,18 @@ class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValid
 
   @override
   Future<bool> isExpired({required CacheEntry entry}) async {
+    if (entry.maxStorageSeconds < 0) {
+      throw ArgumentError('Max storage cannot be negative');
+    }
     final expirationDate = entry.createdAt.add(Duration(seconds: entry.maxStorageSeconds));
     return DateTime.now().isAfter(expirationDate);
   }
 
   @override
   Future<bool> isTtlExpired({required CacheEntry entry}) async {
+    if (entry.ttlSeconds < 0) {
+      throw ArgumentError('TTL cannot be negative');
+    }
     final ttlExpirationDate = entry.createdAt.add(Duration(seconds: entry.ttlSeconds));
     return DateTime.now().isAfter(ttlExpirationDate);
   }
@@ -49,7 +55,12 @@ class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValid
           cacheKey: entry.cacheKey,
         );
         return false;
-      } catch (_) {
+      } catch (e) {
+        if (e.toString().contains('SecureStorageError') ||
+            e is StateError ||
+            e.toString().contains('KeyNotFoundError')) {
+          rethrow;
+        }
         return true;
       }
     }
