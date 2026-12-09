@@ -1,5 +1,13 @@
 # Flutter Secure HTTP Cache
 
+![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
+![Tipo](https://img.shields.io/badge/tipo-arquitetura%20de%20refer%C3%AAncia-blue)
+![Android](https://img.shields.io/badge/platform-Android-green)
+![iOS](https://img.shields.io/badge/platform-iOS-lightgrey)
+![Dart](https://img.shields.io/badge/Dart-%5E3.13.4-blue)
+![Flutter](https://img.shields.io/badge/Flutter-%3E%3D3.3.0-blue)
+![License](https://img.shields.io/badge/license-GPLv3-blue)
+
 An enterprise-grade, architecture-driven, encrypted HTTP caching library for Flutter and Dart applications. It seamlessly combines hardware-backed key vaults (**Android Keystore** and **iOS Keychain**), **AES-256-GCM AEAD encryption**, dynamic **Cache Policies**, and **SQLite persistence** with OWASP-compliant security defaults.
 
 ---
@@ -121,9 +129,29 @@ void main() {
 
 ---
 
-## Usage Guide
+## CacheFacade Available Actions
 
-### Making Secure HTTP GET Requests
+The `CacheFacade` interface (implemented by `FlutterSecureHttpCache`) exposes the following operations:
+
+| Method | Description |
+| :--- | :--- |
+| `get(...)` | Performs HTTP GET requests with strategy resolution (`cacheFirst`, `networkFirstFallbackCache`, `networkOnly`, `cacheOnly`). |
+| `post(...)` | Executes an HTTP POST mutation request. |
+| `put(...)` | Executes an HTTP PUT mutation request. |
+| `delete(...)` | Executes an HTTP DELETE mutation request. |
+| `patch(...)` | Executes an HTTP PATCH mutation request. |
+| `configurePinning(pins)` | Sets SHA-256 or Base64 hashes for SSL/TLS certificate pinning. |
+| `saveCredential(...)` | Persists an encrypted key or credential string in hardware vaults (Android Keystore / iOS Keychain). |
+| `getCredential(alias)` | Retrieves an encrypted credential or token string from hardware vaults. |
+| `deleteAllCache()` | Flushes all entries from the local SQLite cache database. |
+| `validateAllEntries()` | Runs a full sweep across all cache entries, removing expired or corrupted data, and returning a `SweepReport`. |
+| `isDeviceCompromised()` | Checks if the current device is rooted (Android) or jailbroken (iOS). |
+
+---
+
+## Usage Examples
+
+### 1. Making Secure HTTP GET Requests
 
 Perform HTTP GET requests through `FlutterSecureHttpCache`. Data is fetched from the network, evaluated against cache policies, encrypted if sensitive, and stored in SQLite:
 
@@ -145,7 +173,7 @@ print('Body: ${result.body}');
 print('Cache Origin: ${result.cacheOrigin}'); // network, cacheLocal, or cacheFallback
 ```
 
-### Performing HTTP Mutations (POST, PUT, DELETE, PATCH)
+### 2. Performing HTTP Mutations (POST, PUT, DELETE, PATCH)
 
 Execute standard HTTP methods directly via the facade:
 
@@ -166,9 +194,15 @@ final putResult = await cacheFacade.put(
 final deleteResult = await cacheFacade.delete(
   endpoint: 'https://api.example.com/v1/user/session',
 );
+
+// PATCH Request
+final patchResult = await cacheFacade.patch(
+  endpoint: 'https://api.example.com/v1/user/status',
+  body: {'status': 'active'},
+);
 ```
 
-### SSL/TLS Certificate Pinning
+### 3. SSL/TLS Certificate Pinning
 
 Configure certificate pinning with SHA-256 or Base64 hashes of expected server certificates:
 
@@ -178,7 +212,7 @@ await cacheFacade.configurePinning([
 ]);
 ```
 
-### Vault Credentials Management
+### 4. Vault Credentials Management
 
 Store and retrieve encrypted credentials securely in Android Keystore or iOS Keychain:
 
@@ -193,7 +227,18 @@ await cacheFacade.saveCredential(
 final token = await cacheFacade.getCredential('auth_token');
 ```
 
-### Device Integrity & Compromise Check
+### 5. Full Cache Sweep & Cleanup Report
+
+Trigger a full sweep across all cache entries to validate and remove expired or corrupted items:
+
+```dart
+final sweepReport = await cacheFacade.validateAllEntries();
+print('Total Checked: ${sweepReport.checked}');
+print('Expired Removed: ${sweepReport.expiredRemoved}');
+print('Corrupted Removed: ${sweepReport.corruptedRemoved}');
+```
+
+### 6. Device Integrity & Compromise Check
 
 Detect if the device is rooted (Android) or jailbroken (iOS):
 
@@ -204,7 +249,7 @@ if (isCompromised) {
 }
 ```
 
-### Clearing Local Cache
+### 7. Clearing Local Cache
 
 Flush all stored cache entries from the local database:
 
@@ -230,4 +275,4 @@ await cacheFacade.deleteAllCache();
 
 ## License
 
-MIT License.
+GNU General Public License v3.0 (GPLv3). See [LICENSE](LICENSE) for details.

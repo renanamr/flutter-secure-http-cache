@@ -1,2 +1,2 @@
 export 'cache_result.dart';
-export 'sweep_report.dart';
+export '../../cache_facade/models/sweep_report.dart';

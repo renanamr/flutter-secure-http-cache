@@ -20,7 +20,7 @@ abstract interface class CacheOrchestrator {
     Options? options,
   });
   Future<SweepReport> validateAll();
-  Future<void> invalidate(String endpoint);
+  Future<void> invalidate(String cacheKey);
   Future<void> deleteAllCache();
   Future<CacheResult> getCache({
     required String endpoint,
@@ -90,11 +90,32 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
   }
 
   @override
-  Future<SweepReport> validateAll() => throw UnimplementedError();
+  Future<SweepReport> validateAll() async {
+    final expiredRemoved = await cacheRepository.clearExpired();
+
+    final allEntries = await cacheRepository.readAll();
+    final totalChecked = allEntries.length + expiredRemoved;
+    int corruptedRemoved = 0;
+
+    for (final entry in allEntries) {
+      if (await integrityAndExpirationValidator.isCorrupted(entry)) {
+        await invalidate(entry.cacheKey);
+        corruptedRemoved++;
+      }
+    }
+
+    return SweepReport(
+      checked: totalChecked,
+      expiredRemoved: expiredRemoved,
+      corruptedRemoved: corruptedRemoved,
+    );
+  }
 
   @override
-  Future<void> invalidate(String endpoint) async {
-    final cacheKey = await cryptographyEngine.encryptEndpoint(endpoint: endpoint);
+  Future<void> invalidate(String cacheKey) async {
+    if (cacheKey.isEmpty) {
+      throw ArgumentError('Cache key cannot be empty');
+    }
     await cacheRepository.delete(cacheKey);
   }
 
@@ -117,16 +138,22 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
       throw Exception('Cache miss: No cached entry found for endpoint: $endpoint');
     }
 
-    if(await integrityAndExpirationValidator.isExpired(entry: entry)){
-      await invalidate(endpoint);
+    if (await integrityAndExpirationValidator.isTtlExpired(entry: entry)) {
+      if (!cachePolicyEngine.allowStaleCache(options?.cache.strategy)) {
+        throw Exception('Cache invalid (TTL expired) for endpoint: $endpoint');
+      }
+    }
+
+    if (await integrityAndExpirationValidator.isExpired(entry: entry)) {
+      await invalidate(cacheKey);
       throw Exception('Cache invalid (expired) for endpoint: $endpoint');
     }
-    
-    if(await integrityAndExpirationValidator.isCorrupted(entry)){
-      await invalidate(endpoint);
+
+    if (await integrityAndExpirationValidator.isCorrupted(entry)) {
+      await invalidate(cacheKey);
       throw Exception('Cache invalid (corrupted) for endpoint: $endpoint');
     }
-    
+
     List<int> rawBytes;
     if (entry.keyAlias != null) {
       final encryptedPayload = EncryptedPayload(
@@ -141,6 +168,8 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
         payload: encryptedPayload,
         createdAt: entry.createdAt,
         ttlSeconds: entry.ttlSeconds,
+        maxStorageSeconds: entry.maxStorageSeconds,
+        cacheKey: cacheKey,
       );
     } else {
       rawBytes = entry.cipherText;
@@ -153,9 +182,14 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
       ),
     );
 
+    final strategy = options?.cache.strategy;
+    final origin = strategy == CacheStrategy.networkFirstFallbackCache
+        ? CacheOrigin.cacheFallback
+        : CacheOrigin.cacheLocal;
+
     return CacheResult(
       json: body,
-      origin: CacheOrigin.cacheLocal,
+      origin: origin,
     );
   }
 
@@ -166,6 +200,7 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
     required HttpResponse httpResponse,
     required CachePolicy policy,
   }) async {
+    if (!policy.saveCache) return;
     final cacheKey = await cryptographyEngine.encryptEndpoint(
       endpoint: endpoint,
       queryParams: queryParams,
@@ -182,6 +217,8 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
         plainText: cacheableData.rawBytes,
         createdAt: now,
         ttlSeconds: policy.ttl.inSeconds,
+        maxStorageSeconds: policy.maxStorage.inSeconds,
+        cacheKey: cacheKey,
       );
 
       entry = CacheEntry(
@@ -319,12 +356,16 @@ class CacheOrchestratorImpl implements CacheOrchestrator {
     );
 
     if (policy.saveCache) {
-      await saveCache(
-        endpoint: endpoint,
-        queryParams: queryParams,
-        httpResponse: httpResponse,
-        policy: policy,
-      );
+      try {
+        await saveCache(
+          endpoint: endpoint,
+          queryParams: queryParams,
+          httpResponse: httpResponse,
+          policy: policy,
+        );
+      } catch (_) {
+        // Repository save failure does not prevent delivering network response (DP-08)
+      }
     }
 
     return RequestResult(

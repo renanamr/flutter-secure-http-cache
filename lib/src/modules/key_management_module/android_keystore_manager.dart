@@ -20,15 +20,6 @@ class AndroidKeystoreManager implements KeyManager {
     return null;
   }
 
-  @override
-  Future<void> rotateKey(String alias) async {
-    await _channel.invokeMethod('rotateKey', {'alias': alias});
-  }
-
-  @override
-  Future<void> deleteKey(String alias) async {
-    await _channel.invokeMethod('deleteKey', {'alias': alias});
-  }
 
   @override
   Future<void> saveCredential({required String alias, required String value}) async {
@@ -38,10 +29,5 @@ class AndroidKeystoreManager implements KeyManager {
   @override
   Future<String?> getCredential(String alias) async {
     return await _channel.invokeMethod<String>('getCredential', {'alias': alias});
-  }
-
-  @override
-  Future<void> deleteCredential(String alias) async {
-    await _channel.invokeMethod('deleteCredential', {'alias': alias});
   }
 }

@@ -4,6 +4,7 @@ import '../cryptography_engine/models/encrypted_payload.dart';
 
 abstract interface class IntegrityAndExpirationValidator {
   Future<bool> isExpired({required CacheEntry entry});
+  Future<bool> isTtlExpired({required CacheEntry entry});
   Future<bool> isCorrupted(CacheEntry entry);
 }
 
@@ -14,8 +15,20 @@ class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValid
 
   @override
   Future<bool> isExpired({required CacheEntry entry}) async {
-    final expirationDate = entry.createdAt.add(Duration(seconds: entry.ttlSeconds));
+    if (entry.maxStorageSeconds < 0) {
+      throw ArgumentError('Max storage cannot be negative');
+    }
+    final expirationDate = entry.createdAt.add(Duration(seconds: entry.maxStorageSeconds));
     return DateTime.now().isAfter(expirationDate);
+  }
+
+  @override
+  Future<bool> isTtlExpired({required CacheEntry entry}) async {
+    if (entry.ttlSeconds < 0) {
+      throw ArgumentError('TTL cannot be negative');
+    }
+    final ttlExpirationDate = entry.createdAt.add(Duration(seconds: entry.ttlSeconds));
+    return DateTime.now().isAfter(ttlExpirationDate);
   }
 
   @override
@@ -38,9 +51,16 @@ class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValid
           payload: payload,
           createdAt: entry.createdAt,
           ttlSeconds: entry.ttlSeconds,
+          maxStorageSeconds: entry.maxStorageSeconds,
+          cacheKey: entry.cacheKey,
         );
         return false;
-      } catch (_) {
+      } catch (e) {
+        if (e.toString().contains('SecureStorageError') ||
+            e is StateError ||
+            e.toString().contains('KeyNotFoundError')) {
+          rethrow;
+        }
         return true;
       }
     }

@@ -11,7 +11,7 @@ abstract interface class CacheRepository {
   Future<void> delete(String key);
   Future<void> deleteAll();
   Future<List<CacheEntry>> readAll();
-  Future<void> clearExpired();
+  Future<int> clearExpired();
 }
 
 class CacheRepositoryImpl implements CacheRepository {
@@ -86,11 +86,11 @@ class CacheRepositoryImpl implements CacheRepository {
   }
 
   @override
-  Future<void> clearExpired() async {
+  Future<int> clearExpired() async {
     final db = await _db;
     final nowEpoch = DateTime.now().millisecondsSinceEpoch;
-    await db.rawDelete(
-      'DELETE FROM ${CacheEntryTable.tableName} WHERE (created_at + (ttl_seconds * 1000)) < ?',
+    return await db.rawDelete(
+      'DELETE FROM ${CacheEntryTable.tableName} WHERE (created_at + (max_storage_seconds * 1000)) < ?',
       [nowEpoch],
     );
   }
