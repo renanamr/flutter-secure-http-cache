@@ -1,7 +1,7 @@
 # Flutter Secure HTTP Cache
 
-![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
-![Tipo](https://img.shields.io/badge/tipo-arquitetura%20de%20refer%C3%AAncia-blue)
+![Status](https://img.shields.io/badge/status-Em%20avaliação-yellow)
+![Tipo](https://img.shields.io/badge/tipo-Arquitetura%20de%20refer%C3%AAncia-blue)
 ![Android](https://img.shields.io/badge/platform-Android-green)
 ![iOS](https://img.shields.io/badge/platform-iOS-lightgrey)
 ![Dart](https://img.shields.io/badge/Dart-%5E3.13.4-blue)
@@ -95,7 +95,7 @@ Add `flutter_secure_http_cache` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  flutter_secure_http_cache: ^0.0.1
+  flutter_secure_http_cache: ^1.0.0
 ```
 
 Then run:
