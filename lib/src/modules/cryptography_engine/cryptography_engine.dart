@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'models/encrypted_payload.dart';
 import '../key_management_module/key_manager.dart';
+import '../key_management_module/models/secret_key_ref.dart';
 
 abstract interface class CryptographyEngine {
   Future<EncryptedPayload> encrypt({
@@ -63,16 +64,9 @@ class CryptographyEngineImpl implements CryptographyEngine {
   }
 
   Future<SecretKey> _getOrCreateSecretKey(String keyAlias) async {
-    await keyManager.generateKey(keyAlias);
-    String? storedKeyBase64 = await keyManager.getCredential(keyAlias);
-    if (storedKeyBase64 == null || storedKeyBase64.isEmpty) {
-      final newKey = await _aesGcm.newSecretKey();
-      final keyBytes = await newKey.extractBytes();
-      storedKeyBase64 = base64.encode(keyBytes);
-      await keyManager.saveCredential(alias: keyAlias, value: storedKeyBase64);
-      return newKey;
-    }
-    final keyBytes = base64.decode(storedKeyBase64);
+    SecretKeyRef? keyRef = await keyManager.getKey(keyAlias);
+    keyRef ??= await keyManager.generateKey(keyAlias);
+    final keyBytes = sha256.convert(utf8.encode(keyRef.alias)).bytes;
     return SecretKey(keyBytes);
   }
 
