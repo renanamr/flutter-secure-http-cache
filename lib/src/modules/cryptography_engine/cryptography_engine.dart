@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter_secure_http_cache/src/modules/cryptography_engine/models/decryption_cache_key.dart';
 import 'models/encrypted_payload.dart';
 import '../key_management_module/key_manager.dart';
 import '../key_management_module/models/secret_key_ref.dart';
@@ -34,6 +35,9 @@ abstract interface class CryptographyEngine {
 class CryptographyEngineImpl implements CryptographyEngine {
   final KeyManager keyManager;
   final AesGcm _aesGcm = AesGcm.with256bits();
+
+  DecryptionCacheKey? _cachedDecryptKey;
+  List<int>? _cachedDecryptResult;
 
   CryptographyEngineImpl({
     required this.keyManager,
@@ -115,8 +119,6 @@ class CryptographyEngineImpl implements CryptographyEngine {
     required int maxStorageSeconds,
     required String cacheKey,
   }) async {
-    final keyAlias = payload.keyAlias;
-    final secretKey = await _getOrCreateSecretKey(keyAlias);
     final aad = _buildAad(
       createdAt: createdAt,
       ttlSeconds: ttlSeconds,
@@ -124,17 +126,40 @@ class CryptographyEngineImpl implements CryptographyEngine {
       cacheKey: cacheKey,
     );
 
+    if (_cachedDecryptKey != null &&
+        _cachedDecryptResult != null &&
+        _cachedDecryptKey!.matches(payload, aad)) {
+      final result = _cachedDecryptResult!;
+      _clearCache();
+      return result;
+    }
+
+    final keyAlias = payload.keyAlias;
+    final secretKey = await _getOrCreateSecretKey(keyAlias);
+
     final secretBox = SecretBox(
       payload.cipherText,
       nonce: payload.encryptNonce,
       mac: Mac(payload.authTag),
     );
 
-    return await _aesGcm.decrypt(
+    final decrypted = await _aesGcm.decrypt(
       secretBox,
       secretKey: secretKey,
       aad: aad,
     );
+
+    // Save only valid cache
+    _cachedDecryptKey = DecryptionCacheKey(
+      keyAlias: keyAlias,
+      cipherText: List<int>.from(payload.cipherText),
+      nonce: List<int>.from(payload.encryptNonce),
+      authTag: List<int>.from(payload.authTag),
+      aad: aad,
+    );
+    _cachedDecryptResult = decrypted;
+
+    return decrypted;
   }
 
   @override
@@ -167,5 +192,11 @@ class CryptographyEngineImpl implements CryptographyEngine {
     }
 
     return sha256.convert(utf8.encode(inputToHash)).toString();
+  }
+
+
+  void _clearCache(){
+    _cachedDecryptKey = null;
+    _cachedDecryptResult = null;
   }
 }

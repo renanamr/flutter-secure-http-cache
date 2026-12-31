@@ -38,6 +38,10 @@ class IntegrityAndExpirationValidatorImpl implements IntegrityAndExpirationValid
     }
 
     if (entry.keyAlias != null && entry.encryptNonce != null && entry.authTag != null) {
+      if (entry.encryptNonce!.length != 12 || entry.authTag!.length != 16) {
+        return true;
+      }
+
       try {
         final payload = EncryptedPayload(
           cipherText: entry.cipherText,
